@@ -47,7 +47,8 @@ export function ReuniaoDetalhe({
   colabs: AssigneeOption[];
   onFechar: () => void;
   onEditar: (r: ReuniaoLista) => void;
-  onExcluir: (r: ReuniaoLista) => void;
+  /** Só vem para o gestor: o banco só deixa ele excluir (03/12/2026). */
+  onExcluir?: (r: ReuniaoLista) => void;
 }) {
   const qc = useQueryClient();
   const [audioUrl, setAudioUrl] = React.useState<string | null>(null);
@@ -220,14 +221,16 @@ export function ReuniaoDetalhe({
                   <Button variant="outline" size="sm" onClick={() => onEditar(reuniao)}>
                     <Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => onExcluir(reuniao)}
-                  >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Excluir
-                  </Button>
+                  {onExcluir && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => onExcluir(reuniao)}
+                    >
+                      <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Excluir
+                    </Button>
+                  )}
                 </div>
               </div>
             </SheetHeader>
