@@ -57,6 +57,7 @@ jobs:
       # continuar sem responder (timeout ou erro 5xx), só avisa. Qualquer outra falha (token
       # inválido, por exemplo) e tipos que não batem continuam barrando.
       - name: Tipos do banco em dia
+        timeout-minutes: 8
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_TIPOS_TOKEN }}
         run: |
@@ -64,10 +65,17 @@ jobs:
             echo "::warning::Secret SUPABASE_TIPOS_TOKEN não configurado; comparação dos tipos pulada."
             exit 0
           fi
+          # Cada tentativa tem no máximo 2 minutos: em 03/12 o gerador chegou a ficar parado
+          # mais de 10 minutos (sem limite, o job só cairia em 6 h).
           gerar() {
-            npx -y supabase@2.122.0 gen types typescript --project-id toatihyfgqnrxwgotwrn \
-              --schema public > /tmp/types-bruto.ts 2> /tmp/types-erro.txt \
-              && grep -q "export type Database" /tmp/types-bruto.ts
+            timeout 120 npx -y supabase@2.122.0 gen types typescript \
+              --project-id toatihyfgqnrxwgotwrn --schema public \
+              > /tmp/types-bruto.ts 2> /tmp/types-erro.txt
+            local status=$?
+            if [ "$status" = 124 ]; then
+              echo "request timed out (limite de 120 s)" >> /tmp/types-erro.txt
+            fi
+            [ "$status" = 0 ] && grep -q "export type Database" /tmp/types-bruto.ts
           }
           if ! gerar; then
             echo "Primeira tentativa falhou: $(head -c 300 /tmp/types-erro.txt /tmp/types-bruto.ts)"
