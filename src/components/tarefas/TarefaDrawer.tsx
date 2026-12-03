@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
+import { useEnvioUnico } from "@/hooks/use-envio-unico";
 import { useAuth } from "@/lib/auth-context";
 import { AssigneeCombobox } from "@/components/AssigneeCombobox";
 import { opcoesResponsavel } from "@/lib/domain/cargos";
@@ -180,6 +181,9 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
     },
   });
 
+  // Antes do `return null`: hooks não podem vir depois de um retorno antecipado.
+  const envioComentario = useEnvioUnico();
+
   if (!tarefa) return null;
   const idTarefa = tarefa.id;
 
@@ -247,7 +251,8 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
     invalidate();
   };
 
-  const adicionarComentario = async () => {
+  const adicionarComentario = () => envioComentario.executar(gravarComentario);
+  const gravarComentario = async () => {
     if (!novoComentario.trim() || !user) return;
     const { error } = await supabase.from("todo_comentario").insert({
       todo_id: idTarefa,
@@ -631,7 +636,12 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
                 onChange={(e) => setNovoComentario(e.target.value)}
                 className="text-xs"
               />
-              <Button size="sm" onClick={adicionarComentario} disabled={!novoComentario.trim()}>
+              <Button
+                size="sm"
+                onClick={adicionarComentario}
+                disabled={!novoComentario.trim() || envioComentario.enviando}
+                aria-label="Enviar comentário"
+              >
                 <Send className="h-3.5 w-3.5" />
               </Button>
             </div>

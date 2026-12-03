@@ -23,7 +23,10 @@ import { GoogleCalendarConfig } from "@/components/configuracoes/GoogleCalendarC
 import { PreferenciasNotificacao } from "@/components/notificacoes/PreferenciasNotificacao";
 import { ConfiguracoesEmails } from "@/components/notificacoes/ConfiguracoesEmails";
 import { DiasResumoDiario } from "@/components/notificacoes/DiasResumoDiario";
-import { DestinatariosResumoDiario } from "@/components/notificacoes/DestinatariosResumoDiario";
+import {
+  DestinatariosResumoDiario,
+  MeuResumoDiario,
+} from "@/components/notificacoes/DestinatariosResumoDiario";
 import { ConfiguracoesIA } from "@/components/notificacoes/ConfiguracoesIA";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHero } from "@/components/shared/PageHero";
@@ -227,8 +230,16 @@ function Configuracoes() {
 
         <TabsContent value="emails" className="space-y-4">
           <ConfiguracoesEmails />
-          <DiasResumoDiario />
-          <DestinatariosResumoDiario />
+          {/* Dias e destinatários são do gestor. Antes ficavam fora da trava, e o analista
+              via os e-mails de todos (bateria de IHC, 03/12/2026). */}
+          {role === "gestor" ? (
+            <>
+              <DiasResumoDiario />
+              <DestinatariosResumoDiario />
+            </>
+          ) : (
+            <MeuResumoDiario />
+          )}
         </TabsContent>
 
         <TabsContent value="integracoes">

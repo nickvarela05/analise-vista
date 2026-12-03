@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
+import { useEnvioUnico } from "@/hooks/use-envio-unico";
 import { useAuth } from "@/lib/auth-context";
 import { qk } from "@/lib/queries/keys";
 import { AssigneeCombobox } from "@/components/AssigneeCombobox";
@@ -128,8 +129,14 @@ export function NovaTarefaDialog({
     qc.invalidateQueries({ queryKey: qk.tarefas.all() });
   };
 
+  const envio = useEnvioUnico();
+
   const adicionar = async (e: React.FormEvent) => {
     e.preventDefault();
+    await envio.executar(() => criarTarefa());
+  };
+
+  const criarTarefa = async () => {
     if (duplicata) {
       toast.error("Tarefa duplicada", {
         description:
@@ -177,167 +184,176 @@ export function NovaTarefaDialog({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent className="max-w-xl overflow-hidden p-6">
+      {/* Altura limitada à tela, com rolagem só no miolo: em 1366×768 o diálogo tinha 814 px
+          e o "Criar tarefa" ficava fora da tela (bateria de IHC, 03/12/2026). Mesmo padrão
+          do "Receber pacote". */}
+      <DialogContent className="flex max-h-[90dvh] max-w-xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="sr-only">
           <DialogTitle>Nova tarefa</DialogTitle>
         </DialogHeader>
-        <DialogHero
-          icon={ListChecks}
-          tone="primary"
-          eyebrow="Tarefas"
-          title="Nova tarefa"
-          description="Crie uma tarefa e atribua a um ou mais responsáveis."
-        />
-        <form onSubmit={adicionar} className="space-y-4">
-          <DialogSection title="Detalhes" variant="default">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Título</Label>
-              <Input
-                value={form.titulo}
-                onChange={(e) => setForm({ ...form, titulo: e.target.value })}
-                autoFocus
-                placeholder="Resumo curto da tarefa"
-                aria-invalid={!!duplicata}
-                className={duplicata ? "border-warning focus-visible:ring-warning" : undefined}
-              />
-              {duplicata && (
-                <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-2.5 text-xs">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                  <div className="flex-1 space-y-1.5">
-                    <p>
-                      Já existe uma tarefa com este título{" "}
-                      <span className="font-medium">
-                        (status atual:{" "}
-                        {STATUS_LABEL[duplicata.status as (typeof WORKFLOW)[number]] ??
-                          duplicata.status}
-                        )
-                      </span>
-                      . Deseja apenas atualizar o status dela para{" "}
-                      <span className="font-medium">
-                        {STATUS_LABEL[form.status as (typeof WORKFLOW)[number]] ?? form.status}
-                      </span>
-                      ?
-                    </p>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-7 text-xs"
-                      onClick={atualizarStatusDuplicata}
-                    >
-                      <RefreshCw className="mr-1.5 h-3 w-3" />
-                      Atualizar status da existente
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Descrição</Label>
-              <Textarea
-                rows={3}
-                value={form.descricao}
-                onChange={(e) => setForm({ ...form, descricao: e.target.value })}
-                placeholder="Contexto, critérios de aceite..."
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+        <div className="shrink-0 px-6 pt-6">
+          <DialogHero
+            icon={ListChecks}
+            tone="primary"
+            eyebrow="Tarefas"
+            title="Nova tarefa"
+            description="Crie uma tarefa e atribua a um ou mais responsáveis."
+          />
+        </div>
+        <form onSubmit={adicionar} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+            <DialogSection title="Detalhes" variant="default">
               <div className="space-y-1.5">
-                <Label className="text-xs">Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {WORKFLOW.map((s) => (
-                      <SelectItem key={s} value={s}>
-                        {STATUS_LABEL[s]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Prioridade</Label>
-                <Select
-                  value={form.prioridade}
-                  onValueChange={(v) =>
-                    setForm({ ...form, prioridade: v as FormState["prioridade"] })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PRIO.map((p) => (
-                      <SelectItem key={p} value={p} className="capitalize">
-                        {prioridadeLabel(p)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Prazo</Label>
+                <Label className="text-xs">Título</Label>
                 <Input
-                  type="date"
-                  value={form.data_prevista}
-                  onChange={(e) => setForm({ ...form, data_prevista: e.target.value })}
+                  value={form.titulo}
+                  onChange={(e) => setForm({ ...form, titulo: e.target.value })}
+                  autoFocus
+                  placeholder="Resumo curto da tarefa"
+                  aria-invalid={!!duplicata}
+                  className={duplicata ? "border-warning focus-visible:ring-warning" : undefined}
+                />
+                {duplicata && (
+                  <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-2.5 text-xs">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                    <div className="flex-1 space-y-1.5">
+                      <p>
+                        Já existe uma tarefa com este título{" "}
+                        <span className="font-medium">
+                          (status atual:{" "}
+                          {STATUS_LABEL[duplicata.status as (typeof WORKFLOW)[number]] ??
+                            duplicata.status}
+                          )
+                        </span>
+                        . Deseja apenas atualizar o status dela para{" "}
+                        <span className="font-medium">
+                          {STATUS_LABEL[form.status as (typeof WORKFLOW)[number]] ?? form.status}
+                        </span>
+                        ?
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={atualizarStatusDuplicata}
+                      >
+                        <RefreshCw className="mr-1.5 h-3 w-3" />
+                        Atualizar status da existente
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Descrição</Label>
+                <Textarea
+                  rows={3}
+                  value={form.descricao}
+                  onChange={(e) => setForm({ ...form, descricao: e.target.value })}
+                  placeholder="Contexto, critérios de aceite..."
                 />
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Status</Label>
+                  <Select
+                    value={form.status}
+                    onValueChange={(v) => setForm({ ...form, status: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {WORKFLOW.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {STATUS_LABEL[s]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Prioridade</Label>
+                  <Select
+                    value={form.prioridade}
+                    onValueChange={(v) =>
+                      setForm({ ...form, prioridade: v as FormState["prioridade"] })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PRIO.map((p) => (
+                        <SelectItem key={p} value={p} className="capitalize">
+                          {prioridadeLabel(p)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Prazo</Label>
+                  <Input
+                    type="date"
+                    value={form.data_prevista}
+                    onChange={(e) => setForm({ ...form, data_prevista: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Demanda vinculada</Label>
+                  <Select
+                    value={form.demanda_id ?? "none"}
+                    onValueChange={(v) => setForm({ ...form, demanda_id: v === "none" ? null : v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Nenhuma" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Nenhuma</SelectItem>
+                      {demandas.map((d) => (
+                        <SelectItem key={d.id} value={d.id}>
+                          {d.titulo}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </DialogSection>
+
+            <DialogSection title="Atribuição" variant="tinted">
               <div className="space-y-1.5">
-                <Label className="text-xs">Demanda vinculada</Label>
-                <Select
-                  value={form.demanda_id ?? "none"}
-                  onValueChange={(v) => setForm({ ...form, demanda_id: v === "none" ? null : v })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Nenhuma" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Nenhuma</SelectItem>
-                    {demandas.map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
-                        {d.titulo}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <Label className="text-xs">Atribuir a</Label>
+                <AssigneeCombobox
+                  options={colabs}
+                  selectedIds={form.responsaveis_ids}
+                  equipeToda={form.equipe_toda}
+                  onChange={(n) =>
+                    setForm({ ...form, responsaveis_ids: n.selectedIds, equipe_toda: n.equipeToda })
+                  }
+                />
               </div>
-            </div>
-          </DialogSection>
-
-          <DialogSection title="Atribuição" variant="tinted">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Atribuir a</Label>
-              <AssigneeCombobox
-                options={colabs}
-                selectedIds={form.responsaveis_ids}
-                equipeToda={form.equipe_toda}
-                onChange={(n) =>
-                  setForm({ ...form, responsaveis_ids: n.selectedIds, equipe_toda: n.equipeToda })
-                }
-              />
-            </div>
-            <label className="flex items-start gap-2 rounded-md border border-info/30 bg-info/5 p-2.5 cursor-pointer hover:bg-info/10 transition">
-              <Checkbox
-                checked={form.em_teste}
-                onCheckedChange={(v) => setForm({ ...form, em_teste: v === true })}
-                className="mt-0.5"
-              />
-              <div className="space-y-0.5">
-                <span className="flex items-center gap-1.5 text-sm font-medium">
-                  <FlaskConical className="h-3.5 w-3.5 text-info" />
-                  Em teste
-                </span>
-                <p className="text-xs text-muted-foreground">
-                  Sinaliza que esta tarefa está sob teste/validação.
-                </p>
-              </div>
-            </label>
-          </DialogSection>
-
-          <DialogFooter className="-mx-6 -mb-6 mt-4 border-t bg-card/60 px-6 py-3 backdrop-blur sm:justify-between">
+              <label className="flex items-start gap-2 rounded-md border border-info/30 bg-info/5 p-2.5 cursor-pointer hover:bg-info/10 transition">
+                <Checkbox
+                  checked={form.em_teste}
+                  onCheckedChange={(v) => setForm({ ...form, em_teste: v === true })}
+                  className="mt-0.5"
+                />
+                <div className="space-y-0.5">
+                  <span className="flex items-center gap-1.5 text-sm font-medium">
+                    <FlaskConical className="h-3.5 w-3.5 text-info" />
+                    Em teste
+                  </span>
+                  <p className="text-xs text-muted-foreground">
+                    Sinaliza que esta tarefa está sob teste/validação.
+                  </p>
+                </div>
+              </label>
+            </DialogSection>
+          </div>
+          <DialogFooter className="shrink-0 border-t bg-card/60 px-6 py-3 backdrop-blur sm:justify-between">
             <p className="hidden text-[11px] text-muted-foreground sm:flex sm:items-center sm:gap-1">
               <Sparkles className="h-3 w-3" /> Atalho: pressione Enter para criar
             </p>
@@ -345,8 +361,8 @@ export function NovaTarefaDialog({
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={!!duplicata}>
-                <Plus className="mr-1.5 h-4 w-4" /> Criar tarefa
+              <Button type="submit" disabled={!!duplicata || envio.enviando}>
+                <Plus className="mr-1.5 h-4 w-4" /> {envio.enviando ? "Criando…" : "Criar tarefa"}
               </Button>
             </div>
           </DialogFooter>

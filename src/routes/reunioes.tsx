@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import { useUploadStore } from "@/lib/reuniao-upload-manager";
 import { EsqueletoCartoes } from "@/components/shared/Esqueletos";
 import type { ReuniaoRow } from "@/lib/db-types";
@@ -64,6 +65,10 @@ function ReunioesRoute() {
 
 function Reunioes() {
   const qc = useQueryClient();
+  // Só o gestor exclui reunião (regra "Gestor deleta reunião"). O analista nem vê o botão
+  // (bateria de IHC, 03/12/2026).
+  const { role } = useAuth();
+  const podeExcluir = role === "gestor";
 
   // Dialogs / drawers
   const [openDetail, setOpenDetail] = React.useState<ReuniaoLista | null>(null);
@@ -139,13 +144,22 @@ function Reunioes() {
   const handleDelete = async () => {
     if (!confirmDelete) return;
     const r = confirmDelete;
-    if (r.audio_path) {
-      await supabase.storage.from("reuniao-audios").remove([r.audio_path]);
-    }
-    const { error } = await supabase.from("reuniao").delete().eq("id", r.id);
+    // Um delete barrado pelo RLS volta sem erro e com 0 linhas. Por isso o `.select`
+    // confere o que foi excluído, e o áudio só sai depois da linha (03/12/2026).
+    const { data, error } = await supabase.from("reuniao").delete().eq("id", r.id).select("id");
     if (error) {
       toast.error("Erro ao excluir", { description: error.message });
       return;
+    }
+    if (!data?.length) {
+      toast.error("Não foi possível excluir", {
+        description: "Só gestores podem excluir reuniões.",
+      });
+      setConfirmDelete(null);
+      return;
+    }
+    if (r.audio_path) {
+      await supabase.storage.from("reuniao-audios").remove([r.audio_path]);
     }
     toast.success("Reunião excluída");
     setConfirmDelete(null);
@@ -347,7 +361,7 @@ function Reunioes() {
               colabs={colabs}
               onAbrir={setOpenDetail}
               onEditar={openEdit}
-              onExcluir={setConfirmDelete}
+              onExcluir={podeExcluir ? setConfirmDelete : undefined}
               onAtribuir={updateAssignees}
             />
           ))}
@@ -361,7 +375,7 @@ function Reunioes() {
         colabs={colabs}
         onFechar={() => setOpenDetail(null)}
         onEditar={openEdit}
-        onExcluir={setConfirmDelete}
+        onExcluir={podeExcluir ? setConfirmDelete : undefined}
       />
 
       {/* Confirmar exclusão */}

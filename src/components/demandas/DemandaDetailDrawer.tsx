@@ -46,6 +46,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn, prioridadeLabel } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
 import {
   STATUS_OPTS,
   STATUS_LABEL,
@@ -93,6 +94,10 @@ export function DemandaDetailDrawer({
   onChanged,
 }: Props) {
   const [confirmDelete, setConfirmDelete] = React.useState(false);
+  // Só o gestor exclui demanda (regra "Gestor deleta demanda"). O analista nem vê o botão
+  // (bateria de IHC, 03/12/2026).
+  const { role } = useAuth();
+  const podeExcluir = role === "gestor";
 
   const { data: tarefas = [] } = useQuery({
     queryKey: ["demanda-tarefas", demanda?.id],
@@ -132,9 +137,21 @@ export function DemandaDetailDrawer({
   };
 
   const handleDelete = async () => {
-    const { error } = await supabase.from("demanda").delete().eq("id", demanda.id);
+    // Um delete barrado pelo RLS volta sem erro e com 0 linhas: o `.select` confere (03/12/2026).
+    const { data, error } = await supabase
+      .from("demanda")
+      .delete()
+      .eq("id", demanda.id)
+      .select("id");
     if (error) {
       toast.error("Erro ao excluir", { description: error.message });
+      return;
+    }
+    if (!data?.length) {
+      toast.error("Não foi possível excluir", {
+        description: "Só gestores podem excluir demandas.",
+      });
+      setConfirmDelete(false);
       return;
     }
     toast.success("Demanda excluída");
@@ -195,14 +212,16 @@ export function DemandaDetailDrawer({
               <Button size="sm" variant="outline" onClick={onCreateTarefa}>
                 <Plus className="mr-1.5 h-3.5 w-3.5" /> Criar tarefa
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="text-destructive hover:text-destructive"
-                onClick={() => setConfirmDelete(true)}
-              >
-                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Excluir
-              </Button>
+              {podeExcluir && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => setConfirmDelete(true)}
+                >
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Excluir
+                </Button>
+              )}
             </div>
 
             {/* Status & Atribuição rápidas */}

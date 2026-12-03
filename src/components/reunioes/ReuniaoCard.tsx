@@ -42,7 +42,8 @@ export function ReuniaoCard({
   colabs: AssigneeOption[];
   onAbrir: (r: ReuniaoLista) => void;
   onEditar: (r: ReuniaoLista) => void;
-  onExcluir: (r: ReuniaoLista) => void;
+  /** Só vem para o gestor: o banco só deixa ele excluir (03/12/2026). */
+  onExcluir?: (r: ReuniaoLista) => void;
   onAtribuir: (id: string, next: { selectedIds: string[]; equipeToda: boolean }) => void;
 }) {
   const tone = REUNIAO_TONE[r.status] ?? REUNIAO_TONE.agendada;
@@ -137,13 +138,17 @@ export function ReuniaoCard({
                   <DropdownMenuItem onClick={() => onEditar(r)}>
                     <Pencil className="mr-2 h-4 w-4" /> Editar
                   </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    onClick={() => onExcluir(r)}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Excluir
-                  </DropdownMenuItem>
+                  {onExcluir && (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={() => onExcluir(r)}
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
