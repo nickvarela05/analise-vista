@@ -13,6 +13,7 @@ import {
   resumoDiarioBulkPayloadSchema,
 } from "@/lib/schemas/destinatarios_resumo";
 import { EsqueletoLista } from "@/components/shared/Esqueletos";
+import { useAuth } from "@/lib/auth-context";
 
 type Perfil = {
   user_id: string;
@@ -203,6 +204,79 @@ export function DestinatariosResumoDiario() {
             )}
           </div>
         </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Chave do próprio resumo diário, para quem não é gestor. Antes o analista via a lista
+ * com os e-mails de todos, e o "Desativar todos" só mudava a linha dele, com sucesso falso.
+ * Agora a lista completa é só do gestor (bateria de IHC, 03/12/2026).
+ */
+export function MeuResumoDiario() {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const userId = user?.id;
+
+  const { data: perfil, isLoading } = useQuery({
+    queryKey: ["meu-resumo-diario", userId],
+    enabled: !!userId,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("email, recebe_resumo_diario")
+        .eq("user_id", userId!)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+
+  const alternar = useMutation({
+    mutationFn: async (ativo: boolean) => {
+      const parsed = resumoDiarioTogglePayloadSchema.safeParse({ userId, ativo });
+      if (!parsed.success) {
+        throw new Error(parsed.error.issues[0]?.message ?? "Dados inválidos");
+      }
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({ recebe_resumo_diario: parsed.data.ativo })
+        .eq("user_id", parsed.data.userId)
+        .select("user_id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("Seu perfil não foi atualizado.");
+    },
+    onSuccess: (_d, ativo) => {
+      toast.success(ativo ? "Você vai receber o resumo diário" : "Resumo diário desativado");
+      qc.invalidateQueries({ queryKey: ["meu-resumo-diario", userId] });
+    },
+    onError: (e: Error) => toast.error("Falha ao atualizar", { description: e.message }),
+  });
+
+  const semEmail = !perfil?.email;
+
+  return (
+    <Card>
+      <CardContent className="flex items-center gap-3 p-5">
+        <div className="rounded-2xl bg-violet-500/15 p-2.5 text-violet-600 ring-1 ring-violet-500/25 dark:text-violet-300">
+          <Mail className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-semibold">Meu resumo diário</h3>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {semEmail && !isLoading
+              ? "Seu perfil não tem e-mail cadastrado."
+              : "E-mail das 10h com demandas, reuniões, tarefas em alerta e novos relatórios."}
+          </p>
+        </div>
+        <Switch
+          checked={!!perfil?.recebe_resumo_diario && !semEmail}
+          disabled={isLoading || semEmail || alternar.isPending}
+          onCheckedChange={(v) => alternar.mutate(v)}
+          aria-label="Receber o resumo diário"
+        />
       </CardContent>
     </Card>
   );
