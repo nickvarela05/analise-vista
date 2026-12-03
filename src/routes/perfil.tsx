@@ -73,9 +73,12 @@ function Perfil() {
     setUploading(true);
     const ext = file.name.split(".").pop() || "png";
     const path = `${user.id}/avatar-${Date.now()}.${ext}`;
+    // Sem upsert (03/12/2026): o caminho já é único, e o upsert exige uma regra SELECT no
+    // bucket avatars, que não existe. Com ele, todo envio falhava com "new row violates
+    // row-level security policy". Assim a correção não precisa mexer no banco.
     const { error: upErr } = await supabase.storage
       .from("avatars")
-      .upload(path, file, { upsert: true, cacheControl: "3600" });
+      .upload(path, file, { cacheControl: "3600" });
     if (upErr) {
       setUploading(false);
       toast.error("Erro no upload", { description: upErr.message });
