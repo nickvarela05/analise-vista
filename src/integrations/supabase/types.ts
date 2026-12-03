@@ -20,6 +20,7 @@ export type Database = {
           record_id: string;
           table_name: string;
         };
+        ComputedFields: never;
         Insert: {
           changed_at?: string;
           changed_by?: string | null;
@@ -62,6 +63,7 @@ export type Database = {
           titulo: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           ativo?: boolean;
           colaborador_id?: string | null;
@@ -120,6 +122,7 @@ export type Database = {
           lido_em: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           aviso_id: string;
           id?: string;
@@ -155,6 +158,7 @@ export type Database = {
           ordem: number;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           ativo?: boolean;
           bio?: string | null;
@@ -195,6 +199,7 @@ export type Database = {
           tipo: Database["public"]["Enums"]["evento_tipo"];
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           anexo_url?: string | null;
           colaborador_id: string;
@@ -241,6 +246,7 @@ export type Database = {
           observacao: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           colaborador_id: string;
           created_at?: string;
@@ -279,6 +285,7 @@ export type Database = {
           ordem: number;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           colaborador_id?: string | null;
           created_at?: string;
@@ -312,6 +319,7 @@ export type Database = {
           local_almoco: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           almoco_fim?: string | null;
           almoco_inicio?: string | null;
@@ -365,6 +373,7 @@ export type Database = {
           titulo: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           categoria?: Database["public"]["Enums"]["demanda_categoria"];
           created_at?: string;
@@ -410,6 +419,7 @@ export type Database = {
           updated_at: string;
           updated_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           dias_semana?: number[];
           id?: boolean;
@@ -442,6 +452,7 @@ export type Database = {
           user_id: string | null;
           webhook_response: Json | null;
         };
+        ComputedFields: never;
         Insert: {
           attempts?: number;
           body_html?: string | null;
@@ -489,6 +500,7 @@ export type Database = {
           ultimo_erro: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           dias_horizonte?: number;
@@ -522,6 +534,7 @@ export type Database = {
           id: string;
           ultima_sync_em: string;
         };
+        ComputedFields: never;
         Insert: {
           conteudo_hash: string;
           created_at?: string;
@@ -552,6 +565,7 @@ export type Database = {
           id: boolean;
           refresh_token: string;
         };
+        ComputedFields: never;
         Insert: {
           conectado_em?: string;
           conectado_por?: string | null;
@@ -579,6 +593,7 @@ export type Database = {
           updated_at: string;
           updated_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           ativo?: boolean;
           chave: string;
@@ -613,6 +628,7 @@ export type Database = {
           updated_at: string;
           used_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -649,6 +665,7 @@ export type Database = {
           titulo: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -683,6 +700,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           ativo?: boolean;
           canal: Database["public"]["Enums"]["notificacao_canal"];
@@ -723,6 +741,7 @@ export type Database = {
           status: Database["public"]["Enums"]["processo_status"];
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           alerta_dias_antes?: number;
           ano: number;
@@ -771,6 +790,7 @@ export type Database = {
           ref_id: string;
           tipo: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -812,6 +832,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           avatar_url?: string | null;
           cargo?: string | null;
@@ -863,6 +884,7 @@ export type Database = {
           motivo: string | null;
           solicitacao_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -893,6 +915,7 @@ export type Database = {
           semana_inicio: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           conteudo_md: string;
           created_at?: string;
@@ -948,6 +971,7 @@ export type Database = {
           transcricao_status: Database["public"]["Enums"]["reuniao_transcricao_status"];
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           audio_mime?: string | null;
           audio_path?: string | null;
@@ -1027,6 +1051,7 @@ export type Database = {
           tipo_base: string | null;
           urgencia: string | null;
         };
+        ComputedFields: never;
         Insert: {
           categoria?: string | null;
           criado_em?: string | null;
@@ -1094,6 +1119,7 @@ export type Database = {
           titulo: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           concluida_em?: string | null;
           created_at?: string;
@@ -1187,6 +1213,7 @@ export type Database = {
           tamanho_bytes: number | null;
           todo_id: string;
         };
+        ComputedFields: never;
         Insert: {
           autor_id?: string | null;
           autor_nome?: string | null;
@@ -1229,6 +1256,7 @@ export type Database = {
           todo_id: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           concluido?: boolean;
           created_at?: string;
@@ -1266,6 +1294,7 @@ export type Database = {
           id: string;
           todo_id: string;
         };
+        ComputedFields: never;
         Insert: {
           autor_id: string;
           autor_nome?: string | null;
@@ -1303,6 +1332,7 @@ export type Database = {
           valor_antigo: string | null;
           valor_novo: string | null;
         };
+        ComputedFields: never;
         Insert: {
           autor_id?: string | null;
           autor_nome?: string | null;
@@ -1344,6 +1374,7 @@ export type Database = {
           total_tarefas: number;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           criado_por?: string | null;
@@ -1380,6 +1411,7 @@ export type Database = {
           updated_at: string;
           zona: string | null;
         };
+        ComputedFields: never;
         Insert: {
           bairro?: string | null;
           cod_unidade: string;
@@ -1415,6 +1447,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"];
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -1455,10 +1488,16 @@ export type Database = {
         };
         Returns: string;
       };
-      gerar_avisos_processos_proximos: { Args: never; Returns: number };
-      gerar_notificacoes_prazo: { Args: never; Returns: undefined };
+      gerar_avisos_processos_proximos: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      gerar_notificacoes_prazo: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
       get_tarefa_counts: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           anexos: number;
           checklist_done: number;
@@ -1476,7 +1515,10 @@ export type Database = {
       };
       html_escape: { Args: { _t: string }; Returns: string };
       is_equipe: { Args: { _user_id: string }; Returns: boolean };
-      marcar_transcricoes_travadas: { Args: never; Returns: number };
+      marcar_transcricoes_travadas: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
       nomes_responsaveis: {
         Args: { _equipe: boolean; _ids: string[]; _unico: string };
         Returns: string;
@@ -1485,7 +1527,10 @@ export type Database = {
         Args: { p_destino: string; p_tarefa_id: string; p_titulo: string };
         Returns: undefined;
       };
-      notify_processo_proximo: { Args: never; Returns: undefined };
+      notify_processo_proximo: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
       receber_pacote_homologacao: {
         Args: {
           p_descricao: string;
