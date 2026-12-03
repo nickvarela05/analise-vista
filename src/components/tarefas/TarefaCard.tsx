@@ -1,5 +1,5 @@
 import * as React from "react";
-import { format, differenceInCalendarDays, isPast, isToday } from "date-fns";
+import { format, differenceInCalendarDays, isToday } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   AlertCircle,
@@ -20,6 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { cn, prioridadeLabel } from "@/lib/utils";
 import { parseDateOnly } from "@/lib/date";
 import { STATUS_LABEL } from "@/components/tarefas/lib/workflow";
+import { estaAtrasada } from "@/components/tarefas/lib/atrasadas";
 import type { StatusLogItem } from "@/components/tarefas/useTarefasData";
 import type { TarefaRow } from "@/lib/db-types";
 
@@ -76,12 +77,7 @@ function TarefaCardImpl({
     : colabs.filter((c) => (tarefa.responsaveis_ids ?? []).includes(c.id));
 
   const prazo = parseDateOnly(tarefa.data_prevista);
-  const atrasada = !!(
-    prazo &&
-    isPast(prazo) &&
-    !isToday(prazo) &&
-    !["producao", "aprovado"].includes(tarefa.status)
-  );
+  const atrasada = estaAtrasada(tarefa);
   const hojeFlag = !!(prazo && isToday(prazo));
   const diasRestantes = prazo ? differenceInCalendarDays(prazo, new Date()) : null;
   const proxima = !!(

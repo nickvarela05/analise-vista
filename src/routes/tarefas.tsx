@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import * as React from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { meuProfileQuery } from "@/lib/queries/compartilhadas";
 import {
   LayoutGrid,
   List as ListIcon,
@@ -15,7 +16,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
-import { isPast, isToday, isWithinInterval, addDays, startOfDay } from "date-fns";
+import { isToday, isWithinInterval, addDays, startOfDay } from "date-fns";
+import { estaAtrasada } from "@/components/tarefas/lib/atrasadas";
 import { AppLayout } from "@/components/AppLayout";
 import { PageHero } from "@/components/shared/PageHero";
 import { EmptyState } from "@/components/EmptyState";
@@ -57,7 +59,13 @@ import { EsqueletoKanban, EsqueletoLista } from "@/components/shared/Esqueletos"
  * filtrado pela pessoa (`?responsavel=<id>`) ou pelas tarefas sem responsável
  * (`?semResponsavel=true`).
  */
-type BuscaTarefas = { responsavel?: string; semResponsavel?: boolean; tarefa?: string };
+type BuscaTarefas = {
+  responsavel?: string;
+  semResponsavel?: boolean;
+  tarefa?: string;
+  /** "atrasadas": vem do resumo de atrasadas do Painel (03/12/2026). */
+  prazo?: "atrasadas";
+};
 
 export const Route = createFileRoute("/tarefas")({
   validateSearch: (s: Record<string, unknown>): BuscaTarefas => ({
@@ -65,6 +73,7 @@ export const Route = createFileRoute("/tarefas")({
     semResponsavel: s.semResponsavel === true || s.semResponsavel === "true" ? true : undefined,
     // A busca global (Ctrl+K) abre a tarefa pelo id (03/12/2026).
     tarefa: typeof s.tarefa === "string" ? s.tarefa : undefined,
+    prazo: s.prazo === "atrasadas" ? "atrasadas" : undefined,
   }),
   errorComponent: RouteErrorBoundary,
   component: TarefasRoute,
@@ -81,6 +90,8 @@ function TarefasRoute() {
 function Tarefas() {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const { data: perfil } = useQuery(meuProfileQuery(user?.id));
+  const meuColabId = perfil?.colaborador_id ?? null;
   const [view, setView] = React.useState<"kanban" | "lista">("kanban");
   const [filters, setFilters] = React.useState<TarefaFiltersState>(initialFilters);
   const busca = Route.useSearch();
@@ -88,14 +99,15 @@ function Tarefas() {
 
   // Aplica o filtro que veio da Central e limpa o endereço, para um F5 depois não reaplicar.
   React.useEffect(() => {
-    if (!busca.responsavel && !busca.semResponsavel) return;
+    if (!busca.responsavel && !busca.semResponsavel && !busca.prazo) return;
     setFilters({
       ...initialFilters,
       responsaveis: busca.responsavel ? [busca.responsavel] : [],
       semResponsavel: busca.semResponsavel === true,
+      prazo: busca.prazo ?? initialFilters.prazo,
     });
     void navigate({ search: {}, replace: true });
-  }, [busca.responsavel, busca.semResponsavel, navigate]);
+  }, [busca.responsavel, busca.semResponsavel, busca.prazo, navigate]);
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
   const [drawerTarefa, setDrawerTarefa] = React.useState<TarefaRow | null>(null);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
@@ -145,9 +157,7 @@ function Tarefas() {
         if (f.prazo === "sem_prazo" && prazo) return false;
         if (f.prazo !== "sem_prazo" && !prazo) return false;
         if (prazo) {
-          const finalizada = ["producao", "aprovado"].includes(t.status);
-          if (f.prazo === "atrasadas" && (!isPast(prazo) || isToday(prazo) || finalizada))
-            return false;
+          if (f.prazo === "atrasadas" && !estaAtrasada(t)) return false;
           if (f.prazo === "hoje" && !isToday(prazo)) return false;
           if (f.prazo === "semana" && !isWithinInterval(prazo, { start: today, end: week }))
             return false;
@@ -168,8 +178,11 @@ function Tarefas() {
     () => ({
       emTeste: tarefas.filter((t) => passa(t, { ...filters, emTeste: true })).length,
       semResponsavel: tarefas.filter((t) => passa(t, { ...filters, semResponsavel: true })).length,
+      minhas: meuColabId
+        ? tarefas.filter((t) => passa(t, { ...filters, responsaveis: [meuColabId] })).length
+        : undefined,
     }),
-    [tarefas, filters, passa],
+    [tarefas, filters, passa, meuColabId],
   );
 
   // Abre a tarefa que veio da busca global. A lista só tem as encerradas dos últimos 30 dias
@@ -439,6 +452,7 @@ function Tarefas() {
           colabs={colabsFiltro}
           lotes={lotes}
           contagens={contagensAtalhos}
+          meuColabId={meuColabId}
         />
 
         <div className="ml-auto flex items-center gap-2 self-start">

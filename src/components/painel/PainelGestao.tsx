@@ -38,6 +38,7 @@ import {
 } from "./lib/metricas";
 import { useEventosStatus } from "./usePainelData";
 import { Contagem } from "@/components/shared/Contagem";
+import { AtrasadasPorPessoa } from "./AtrasadasPorPessoa";
 
 const tooltipStyle = {
   borderRadius: 10,
@@ -175,6 +176,8 @@ export function PainelGestao({ tv = false, onModoTv }: { tv?: boolean; onModoTv?
           },
         ]}
       />
+
+      <AtrasadasPorPessoa tarefas={tarefas} colabs={colabs} tv={tv} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel

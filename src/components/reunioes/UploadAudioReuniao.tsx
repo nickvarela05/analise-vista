@@ -30,6 +30,7 @@ import {
 import { startUploadJob, useUploadJob, useUploadStore } from "@/lib/reuniao-upload-manager";
 import { parseAudioFile, audioUploadMetaSchema } from "@/lib/schemas/reuniao_audio";
 import type { Database } from "@/integrations/supabase/types";
+import { traduzirErro } from "@/lib/mensagem-erro";
 
 // Status do banco ("pausado" inclusive: a retomada automática fica na tela de Reuniões).
 type Status = Database["public"]["Enums"]["reuniao_transcricao_status"];
@@ -383,7 +384,9 @@ export function UploadAudioReuniao({
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">Falha no processamento</p>
-                  <p className="text-xs opacity-80">{errorMessage || "Erro desconhecido"}</p>
+                  <p className="text-xs opacity-80" title={errorMessage ?? undefined}>
+                    {traduzirErro(errorMessage)}
+                  </p>
                 </div>
               </div>
               {reuniaoId && (

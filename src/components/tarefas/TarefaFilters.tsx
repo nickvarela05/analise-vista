@@ -4,6 +4,7 @@ import {
   X,
   FlaskConical,
   UserX,
+  UserCheck,
   Users,
   Package,
   CalendarClock,
@@ -39,7 +40,9 @@ interface Props {
   colabs: { id: string; nome: string }[];
   lotes?: { id: string; nome: string }[];
   /** Quantas tarefas cada atalho mostraria, para o número ao lado do botão. */
-  contagens?: { emTeste: number; semResponsavel: number };
+  contagens?: { emTeste: number; semResponsavel: number; minhas?: number };
+  /** Colaborador do usuário logado; sem ele, o atalho "Minhas tarefas" não aparece. */
+  meuColabId?: string | null;
 }
 
 const PRAZOS: { valor: TarefaFiltersState["prazo"]; rotulo: string }[] = [
@@ -68,8 +71,19 @@ const alternar = (lista: string[], item: string) =>
  * "tudo meio separado", com um botão solto e o resto escondido num balão). Os filtros mais usados
  * ficam à vista, os demais em "Mais filtros", e cada filtro ativo vira uma etiqueta removível.
  */
-export function TarefaFilters({ value, onChange, colabs, lotes = [], contagens }: Props) {
+export function TarefaFilters({
+  value,
+  onChange,
+  colabs,
+  lotes = [],
+  contagens,
+  meuColabId,
+}: Props) {
   const set = (parcial: Partial<TarefaFiltersState>) => onChange({ ...value, ...parcial });
+  // "Minhas tarefas" (item 9 da bateria de IHC, 03/12/2026): atalho para o filtro de responsável
+  // só com o próprio colaborador. O analista não precisava procurar o nome na lista.
+  const soMinhas =
+    !!meuColabId && value.responsaveis.length === 1 && value.responsaveis[0] === meuColabId;
 
   const nomeColab = React.useMemo(() => new Map(colabs.map((c) => [c.id, c.nome])), [colabs]);
   const nomeLote = React.useMemo(() => new Map(lotes.map((l) => [l.id, l.nome])), [lotes]);
@@ -249,6 +263,16 @@ export function TarefaFilters({ value, onChange, colabs, lotes = [], contagens }
 
         <div className="mx-0.5 hidden h-6 w-px bg-border sm:block" />
 
+        {meuColabId && (
+          <Atalho
+            ativo={soMinhas}
+            icone={UserCheck}
+            rotulo="Minhas tarefas"
+            contagem={contagens?.minhas}
+            titulo="Só as tarefas atribuídas a você (inclui as da equipe toda)"
+            onClick={() => set({ responsaveis: soMinhas ? [] : [meuColabId] })}
+          />
+        )}
         <Atalho
           ativo={value.emTeste}
           icone={FlaskConical}
