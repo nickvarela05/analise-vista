@@ -52,6 +52,10 @@ jobs:
       # Os tipos do código têm de bater com o banco de produção. Se uma migração entrou sem
       # regenerar o types.ts (ou o banco mudou fora de migração), esta checagem acusa.
       # Usa um token só com leitura do banco (secret SUPABASE_TIPOS_TOKEN); sem ele, só avisa.
+      # Em 03/12/2026 o gerador do Supabase deu timeout 3 vezes seguidas e devolveu um arquivo
+      # vazio, e o CI acusou "não bate" à toa. Agora: tenta de novo uma vez; se o Supabase
+      # continuar sem responder (timeout ou erro 5xx), só avisa. Qualquer outra falha (token
+      # inválido, por exemplo) e tipos que não batem continuam barrando.
       - name: Tipos do banco em dia
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_TIPOS_TOKEN }}
@@ -60,8 +64,26 @@ jobs:
             echo "::warning::Secret SUPABASE_TIPOS_TOKEN não configurado; comparação dos tipos pulada."
             exit 0
           fi
-          npx -y supabase@2.122.0 gen types typescript --project-id toatihyfgqnrxwgotwrn --schema public \
-            | npx prettier --stdin-filepath src/integrations/supabase/types.ts > /tmp/types-banco.ts
+          gerar() {
+            npx -y supabase@2.122.0 gen types typescript --project-id toatihyfgqnrxwgotwrn \
+              --schema public > /tmp/types-bruto.ts 2> /tmp/types-erro.txt \
+              && grep -q "export type Database" /tmp/types-bruto.ts
+          }
+          if ! gerar; then
+            echo "Primeira tentativa falhou: $(head -c 300 /tmp/types-erro.txt /tmp/types-bruto.ts)"
+            sleep 20
+            if ! gerar; then
+              if grep -qiE "timed out|timeout|50[234]|unavailable" /tmp/types-erro.txt /tmp/types-bruto.ts; then
+                echo "::warning::O Supabase não respondeu ao gerar os tipos (2 tentativas); comparação pulada. Rode o CI de novo mais tarde."
+                exit 0
+              fi
+              cat /tmp/types-erro.txt /tmp/types-bruto.ts
+              echo "::error::Não foi possível gerar os tipos do banco (veja a mensagem acima)."
+              exit 1
+            fi
+          fi
+          npx prettier --stdin-filepath src/integrations/supabase/types.ts \
+            < /tmp/types-bruto.ts > /tmp/types-banco.ts
           if ! diff -u src/integrations/supabase/types.ts /tmp/types-banco.ts; then
             echo "::error::src/integrations/supabase/types.ts não bate com o banco. Regere os tipos e faça commit."
             exit 1
