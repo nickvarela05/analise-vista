@@ -10,6 +10,7 @@ import { create } from "zustand";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatBytes, getErrorMessage } from "@/lib/utils";
+import { traduzirErro } from "@/lib/mensagem-erro";
 import { MAX_UPLOAD_BYTES } from "@/constants/upload";
 import { logger } from "@/lib/logger";
 
@@ -193,12 +194,12 @@ export async function startUploadJob(opts: StartJobOpts): Promise<void> {
       }
       useUploadStore.getState().upsert(reuniaoId, {
         phase: canceled ? "canceled" : "error",
-        errorMsg: canceled ? undefined : msg,
+        errorMsg: canceled ? undefined : traduzirErro(msg),
         finishedAt: Date.now(),
       });
       if (!canceled) {
         toast.error(`Falha no upload de "${titulo}"`, {
-          description: msg || "Veja o console (F12) para detalhes",
+          description: msg ? traduzirErro(msg) : "Veja o console (F12) para detalhes",
         });
       } else {
         toast.info(`Upload de "${titulo}" cancelado`);

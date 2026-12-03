@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth-context";
+import { traduzirErro } from "@/lib/mensagem-erro";
 
 export const Route = createFileRoute("/alterar-senha")({
   component: AlterarSenhaPage,
@@ -75,7 +76,7 @@ function AlterarSenhaPage() {
     const { error } = await supabase.auth.updateUser({ password: novaSenha });
     if (error) {
       setSaving(false);
-      toast.error("Erro ao atualizar senha", { description: error.message });
+      toast.error("Erro ao atualizar senha", { description: traduzirErro(error) });
       return;
     }
     if (user) {

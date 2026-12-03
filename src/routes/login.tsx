@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NexusMark } from "@/components/NexusMark";
 import { mensagemSenha, REGRA_SENHA_TEXTO } from "@/lib/domain/senha";
+import { ehErroDeRede, MENSAGEM_SEM_CONEXAO, traduzirErro } from "@/lib/mensagem-erro";
 
 // Marca no visual "Grafite e menta" (23/10/2026): sem anel girando, halo, brilho nem texto em
 // degradê; o "N" num quadrado de menta suave e o nome com peso.
@@ -52,13 +53,6 @@ const signupSchema = loginSchema.extend({
   nome: z.string().min(2, "Informe seu nome").max(120),
   invite: z.string().min(8, "Informe o código de convite"),
 });
-
-const NETWORK_HINT =
-  "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente em instantes.";
-
-function isNetworkError(message: string) {
-  return /failed to fetch|network|networkerror|load failed|retryable/i.test(message);
-}
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -118,7 +112,7 @@ function LoginPage() {
         return;
       }
       toast.error("Falha no login", {
-        description: isNetworkError(error.message) ? NETWORK_HINT : error.message,
+        description: traduzirErro(error),
       });
       return;
     }
@@ -146,8 +140,8 @@ function LoginPage() {
       });
       return;
     }
-    if (error && isNetworkError(error.message)) {
-      toast.error("Falha ao enviar", { description: NETWORK_HINT });
+    if (error && ehErroDeRede(error.message)) {
+      toast.error("Falha ao enviar", { description: MENSAGEM_SEM_CONEXAO });
       return;
     }
     // Mesma mensagem com ou sem conta cadastrada, para não revelar quais e-mails existem.
@@ -173,9 +167,7 @@ function LoginPage() {
       toast.error("Falha no cadastro", {
         description: /invite|convite/i.test(error.message)
           ? "Código de convite inválido ou expirado. Solicite um novo ao gestor."
-          : isNetworkError(error.message)
-            ? NETWORK_HINT
-            : error.message,
+          : traduzirErro(error),
       });
       return;
     }

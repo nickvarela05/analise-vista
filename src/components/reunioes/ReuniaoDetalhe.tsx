@@ -34,6 +34,7 @@ import {
   transcricaoQuery,
   type ReuniaoLista,
 } from "@/components/reunioes/reunioes-lib";
+import { traduzirErro } from "@/lib/mensagem-erro";
 
 /** Painel lateral com os detalhes de uma reunião. */
 export function ReuniaoDetalhe({
@@ -377,7 +378,9 @@ export function ReuniaoDetalhe({
                         ? "⏸ Transcrição pausada"
                         : "🎧 Transcrição em andamento"}
                   </p>
-                  <p className="mt-1 text-xs">{reuniao.transcricao_erro}</p>
+                  <p className="mt-1 text-xs" title={reuniao.transcricao_erro}>
+                    {traduzirErro(reuniao.transcricao_erro)}
+                  </p>
                   {(reuniao.transcricao_status === "erro" ||
                     reuniao.transcricao_status === "pausado") &&
                     reuniao.audio_path && (
