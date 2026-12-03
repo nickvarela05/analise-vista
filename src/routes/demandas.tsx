@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { RouteErrorBoundary } from "@/components/RouteErrorBoundary";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -52,6 +52,10 @@ import { demandasConsulta } from "@/lib/consultas-telas";
 type ColabMini = { id: string; nome: string; cargo: string | null };
 
 export const Route = createFileRoute("/demandas")({
+  // A busca global (Ctrl+K) abre a demanda pelo id (03/12/2026).
+  validateSearch: (s: Record<string, unknown>): { demanda?: string } => ({
+    demanda: typeof s.demanda === "string" ? s.demanda : undefined,
+  }),
   // Pré-carrega a lista ao passar o mouse no menu (só na pré-carga: na entrada direta a
   // sessão ainda pode não estar pronta, e a lista viria vazia por causa das regras de acesso).
   loader: ({ context, preload }) => {
@@ -111,6 +115,17 @@ function Demandas() {
   });
 
   const { data: demandas = [], isLoading } = useQuery(demandasConsulta());
+
+  // Abre a demanda que veio da busca global e limpa o endereço (bateria de IHC, 03/12/2026).
+  const busca = Route.useSearch();
+  const navigate = useNavigate({ from: "/demandas" });
+  React.useEffect(() => {
+    const id = busca.demanda;
+    if (!id || isLoading) return;
+    void navigate({ search: {}, replace: true });
+    if (demandas.some((d) => d.id === id)) setDetailId(id);
+    else toast.error("Demanda não encontrada");
+  }, [busca.demanda, isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Tarefa counts per demanda
   const { data: tarefaCounts = {} } = useQuery({

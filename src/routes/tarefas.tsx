@@ -37,7 +37,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useTarefasData } from "@/components/tarefas/useTarefasData";
+import { TAREFA_COLUMNS, useTarefasData } from "@/components/tarefas/useTarefasData";
 import { NovaTarefaDialog } from "@/components/tarefas/NovaTarefaDialog";
 import { ReceberPacoteDialog } from "@/components/tarefas/ReceberPacoteDialog";
 import { FecharRodadaDialog } from "@/components/tarefas/FecharRodadaDialog";
@@ -56,12 +56,14 @@ import { EsqueletoKanban, EsqueletoLista } from "@/components/shared/Esqueletos"
  * filtrado pela pessoa (`?responsavel=<id>`) ou pelas tarefas sem responsável
  * (`?semResponsavel=true`).
  */
-type BuscaTarefas = { responsavel?: string; semResponsavel?: boolean };
+type BuscaTarefas = { responsavel?: string; semResponsavel?: boolean; tarefa?: string };
 
 export const Route = createFileRoute("/tarefas")({
   validateSearch: (s: Record<string, unknown>): BuscaTarefas => ({
     responsavel: typeof s.responsavel === "string" ? s.responsavel : undefined,
     semResponsavel: s.semResponsavel === true || s.semResponsavel === "true" ? true : undefined,
+    // A busca global (Ctrl+K) abre a tarefa pelo id (03/12/2026).
+    tarefa: typeof s.tarefa === "string" ? s.tarefa : undefined,
   }),
   errorComponent: RouteErrorBoundary,
   component: TarefasRoute,
@@ -157,6 +159,34 @@ function Tarefas() {
     }),
     [tarefas, filters, passa],
   );
+
+  // Abre a tarefa que veio da busca global. A lista só tem as encerradas dos últimos 30 dias
+  // (decisão de 09/10/2026); se a tarefa não estiver nela, busca só aquela linha (bateria de
+  // IHC, A-01 e A-02, 03/12/2026).
+  React.useEffect(() => {
+    const id = busca.tarefa;
+    if (!id || isLoading) return;
+    void navigate({ search: {}, replace: true });
+    const naLista = tarefas.find((t) => t.id === id);
+    if (naLista) {
+      setDrawerTarefa(naLista);
+      setDrawerOpen(true);
+      return;
+    }
+    void (async () => {
+      const { data, error } = await supabase
+        .from("todo")
+        .select(TAREFA_COLUMNS)
+        .eq("id", id)
+        .maybeSingle();
+      if (error || !data) {
+        toast.error("Tarefa não encontrada");
+        return;
+      }
+      setDrawerTarefa(data as TarefaRow);
+      setDrawerOpen(true);
+    })();
+  }, [busca.tarefa, isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sincroniza tarefa do drawer
   React.useEffect(() => {

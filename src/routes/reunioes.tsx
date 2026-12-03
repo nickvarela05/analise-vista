@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -47,6 +47,10 @@ import { STATUS, TIPOS, type ReuniaoLista } from "@/components/reunioes/reunioes
 import { reunioesConsulta } from "@/lib/consultas-telas";
 
 export const Route = createFileRoute("/reunioes")({
+  // A busca global (Ctrl+K) abre a reunião pelo id (03/12/2026).
+  validateSearch: (s: Record<string, unknown>): { reuniao?: string } => ({
+    reuniao: typeof s.reuniao === "string" ? s.reuniao : undefined,
+  }),
   // Pré-carrega a lista ao passar o mouse no menu (só na pré-carga: na entrada direta a
   // sessão ainda pode não estar pronta, e a lista viria vazia por causa das regras de acesso).
   loader: ({ context, preload }) => {
@@ -96,6 +100,18 @@ function Reunioes() {
   });
 
   const { data = [], isLoading } = useQuery(reunioesConsulta());
+
+  // Abre a reunião que veio da busca global e limpa o endereço (bateria de IHC, 03/12/2026).
+  const busca = Route.useSearch();
+  const navigate = useNavigate({ from: "/reunioes" });
+  React.useEffect(() => {
+    const id = busca.reuniao;
+    if (!id || isLoading) return;
+    void navigate({ search: {}, replace: true });
+    const r = data.find((x) => x.id === id);
+    if (r) setOpenDetail(r);
+    else toast.error("Reunião não encontrada");
+  }, [busca.reuniao, isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const formulario = useFormularioReuniao(data);
   const { editingId, setForm, openCreate, openEdit } = formulario;

@@ -29,7 +29,8 @@ export function GlobalSearch({
 
   React.useEffect(() => {
     if (!open) return;
-    const term = q.trim();
+    // Espaços repetidos viram um (bateria de IHC, 03/12/2026).
+    const term = q.trim().replace(/\s+/g, " ");
     if (term.length < 2) {
       setResults({ demandas: [], tarefas: [], reunioes: [] });
       return;
@@ -52,10 +53,11 @@ export function GlobalSearch({
     return () => clearTimeout(handle);
   }, [q, open]);
 
-  const go = (path: string) => {
+  // Abre o item escolhido, não só a tela dele: antes a busca levava para a lista e a pessoa
+  // tinha de procurar de novo (bateria de IHC, A-01, 03/12/2026).
+  const fechar = () => {
     onOpenChange(false);
     setQ("");
-    navigate({ to: path });
   };
 
   return (
@@ -80,7 +82,10 @@ export function GlobalSearch({
               <CommandItem
                 key={it.id}
                 value={`d-${it.id}-${it.titulo}`}
-                onSelect={() => go("/demandas")}
+                onSelect={() => {
+                  fechar();
+                  void navigate({ to: "/demandas", search: { demanda: it.id } });
+                }}
               >
                 <Inbox className="h-4 w-4" /> {it.titulo}
               </CommandItem>
@@ -93,7 +98,10 @@ export function GlobalSearch({
               <CommandItem
                 key={it.id}
                 value={`t-${it.id}-${it.titulo}`}
-                onSelect={() => go("/tarefas")}
+                onSelect={() => {
+                  fechar();
+                  void navigate({ to: "/tarefas", search: { tarefa: it.id } });
+                }}
               >
                 <CheckSquare className="h-4 w-4" /> {it.titulo}
               </CommandItem>
@@ -106,7 +114,10 @@ export function GlobalSearch({
               <CommandItem
                 key={it.id}
                 value={`r-${it.id}-${it.titulo}`}
-                onSelect={() => go("/reunioes")}
+                onSelect={() => {
+                  fechar();
+                  void navigate({ to: "/reunioes", search: { reuniao: it.id } });
+                }}
               >
                 <Calendar className="h-4 w-4" /> {it.titulo}
               </CommandItem>
