@@ -10,29 +10,27 @@ import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { NexusMark } from "@/components/NexusMark";
+import { FormasAtras, FormasFrente } from "@/components/login/FormasLogin";
 import { mensagemSenha, REGRA_SENHA_TEXTO } from "@/lib/domain/senha";
 import { ehErroDeRede, MENSAGEM_SEM_CONEXAO, traduzirErro } from "@/lib/mensagem-erro";
 
-// Marca no visual "Grafite e menta" (23/10/2026): sem anel girando, halo, brilho nem texto em
-// degradê; o "N" num quadrado de menta suave e o nome com peso.
-function BrandMark({ compact = false }: { compact?: boolean }) {
+// Login no estilo "vidro" (03/12/2026, pedido do Nickolas com o modelo "Glass Effect Login Page"
+// do Figma Community): o "N" e o texto de marketing do painel lateral saíram por parecerem feitos
+// por IA. A marca no login virou só o nome, em texto.
+function Logotipo() {
   return (
-    <div className="flex items-center gap-3">
-      <div
-        className={`grid place-items-center rounded-2xl bg-primary/12 ${compact ? "h-11 w-11" : "h-12 w-12"}`}
-      >
-        <NexusMark className={compact ? "h-7 w-7" : "h-8 w-8"} />
-      </div>
-      <div className="leading-tight">
-        <p className={`${compact ? "text-lg" : "text-xl"} font-semibold tracking-tight`}>Nexus</p>
-        <p className="text-xs text-muted-foreground">Análise de requisitos</p>
-      </div>
-    </div>
+    <p className="text-center text-xl font-semibold uppercase tracking-[0.32em] text-white">
+      Nexus
+    </p>
   );
 }
+
+// Campos brancos sobre o vidro, como no modelo; o texto continua escuro para ter contraste.
+const CAMPO =
+  "h-9 rounded-md border-0 bg-white text-sm text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-white/70";
+const ROTULO = "text-xs font-medium text-white/90";
+const BOTAO =
+  "h-10 w-full rounded-md bg-[#063c3d] text-sm font-semibold text-white hover:bg-[#04302f] focus-visible:ring-2 focus-visible:ring-white/70";
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -58,6 +56,8 @@ function LoginPage() {
   const navigate = useNavigate();
   const { session, loading: authLoading } = useAuth();
   const [loading, setLoading] = React.useState(false);
+  // Entrar ou criar conta: o modelo de vidro tem um card só, com um link embaixo (03/12/2026).
+  const [modo, setModo] = React.useState<"entrar" | "cadastrar">("entrar");
   const redirectedRef = React.useRef(false);
 
   const finishLogin = React.useCallback(() => {
@@ -177,147 +177,160 @@ function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen w-full">
-      {/* Painel decorativo */}
-      <div className="relative m-3 hidden flex-1 overflow-hidden rounded-3xl border border-border/60 bg-card lg:flex">
-        {/* Um brilho de menta só, e uma trama de pontos bem leve para o fundo não ficar chapado. */}
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(700px_420px_at_0%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_65%)]" />
-        <div className="pointer-events-none absolute inset-0 opacity-[0.35] [background-image:radial-gradient(color-mix(in_oklab,var(--foreground)_14%,transparent)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent_75%)]" />
-        <div className="relative z-10 flex flex-col justify-between p-12">
-          <BrandMark />
+    <div className="relative min-h-screen w-full overflow-hidden bg-[radial-gradient(ellipse_at_center,#1f8a84_0%,#0c5e5d_45%,#053536_100%)]">
+      <FormasAtras />
 
-          <div className="max-w-md space-y-4">
-            <h2 className="text-4xl font-semibold leading-[1.1] tracking-[-0.03em]">
-              Centralize demandas, tarefas e reuniões da Análise de Requisitos.
-            </h2>
-            <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Plataforma interna para acompanhar o trabalho da equipe — com integração pronta para
-              automações e fluxos via n8n.
-            </p>
-          </div>
+      {/* Placa de vidro grande atrás do card, como no modelo. */}
+      <div className="pointer-events-none absolute inset-x-[4%] inset-y-[12%] hidden rounded-[28px] border border-white/10 bg-white/[0.06] backdrop-blur-md md:block lg:inset-x-[14%]" />
 
-          <p className="text-xs text-muted-foreground/70">
-            © {new Date().getFullYear()} Nexus · Uso interno
-          </p>
-        </div>
-      </div>
+      <FormasFrente />
 
-      {/* Form */}
-      <div className="flex flex-1 items-center justify-center p-6">
-        <Card className="animate-page-in w-full max-w-md rounded-3xl border-border/60 bg-card/80 shadow-none backdrop-blur-xl">
-          <CardContent className="p-8">
-            <div className="mb-6 flex justify-center lg:hidden">
-              <BrandMark compact />
-            </div>
+      <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
+        <div className="animate-page-in w-full max-w-[340px] rounded-[22px] border border-white/25 bg-white/[0.12] px-7 py-8 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+          <Logotipo />
 
-            <h1 className="text-2xl font-semibold tracking-[-0.02em]">Acessar plataforma</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Entre com seu e-mail corporativo.</p>
-
-            <Tabs defaultValue="login" className="mt-6">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="login">Entrar</TabsTrigger>
-                <TabsTrigger value="signup">Cadastrar</TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="login" className="mt-4">
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    onLogin(loginForm.getValues());
-                  }}
-                  className="space-y-4"
+          {modo === "entrar" ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onLogin(loginForm.getValues());
+              }}
+              className="mt-7 space-y-4"
+            >
+              <h1 className="text-xl font-semibold text-white">Entrar</h1>
+              <div className="space-y-1.5">
+                <Label htmlFor="login-email" className={ROTULO}>
+                  E-mail
+                </Label>
+                <Input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="nome@sisteplan.com.br"
+                  className={CAMPO}
+                  {...loginForm.register("email")}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="login-password" className={ROTULO}>
+                  Senha
+                </Label>
+                <Input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Sua senha"
+                  className={CAMPO}
+                  {...loginForm.register("password")}
+                />
+                <button
+                  type="button"
+                  onClick={onEsqueciSenha}
+                  disabled={loading}
+                  className="text-xs text-white/85 underline-offset-4 hover:text-white hover:underline disabled:opacity-50"
                 >
-                  <div className="space-y-1.5">
-                    <Label htmlFor="login-email">E-mail</Label>
-                    <Input
-                      id="login-email"
-                      type="email"
-                      autoComplete="email"
-                      {...loginForm.register("email")}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="login-password">Senha</Label>
-                    <Input
-                      id="login-password"
-                      type="password"
-                      autoComplete="current-password"
-                      {...loginForm.register("password")}
-                    />
-                    <button
-                      type="button"
-                      onClick={onEsqueciSenha}
-                      disabled={loading}
-                      className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
-                    >
-                      Esqueci minha senha
-                    </button>
-                  </div>
-                  <Button type="submit" className="w-full" disabled={loading}>
-                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Entrar
-                  </Button>
-                </form>
-              </TabsContent>
-
-              <TabsContent value="signup" className="mt-4">
-                <form onSubmit={signupForm.handleSubmit(onSignup)} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="su-nome">Nome</Label>
-                    <Input id="su-nome" {...signupForm.register("nome")} />
-                    {signupForm.formState.errors.nome && (
-                      <p className="text-xs text-destructive">
-                        {signupForm.formState.errors.nome.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="su-email">E-mail</Label>
-                    <Input id="su-email" type="email" {...signupForm.register("email")} />
-                    {signupForm.formState.errors.email && (
-                      <p className="text-xs text-destructive">
-                        {signupForm.formState.errors.email.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="su-pass">Senha</Label>
-                    <Input
-                      id="su-pass"
-                      type="password"
-                      autoComplete="new-password"
-                      {...signupForm.register("password")}
-                    />
-                    {signupForm.formState.errors.password && (
-                      <p className="text-xs text-destructive">
-                        {signupForm.formState.errors.password.message}
-                      </p>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="su-invite">Código de convite</Label>
-                    <Input
-                      id="su-invite"
-                      {...signupForm.register("invite")}
-                      placeholder="Cole aqui o código recebido do gestor"
-                    />
-                    {signupForm.formState.errors.invite && (
-                      <p className="text-xs text-destructive">
-                        {signupForm.formState.errors.invite.message}
-                      </p>
-                    )}
-                  </div>
-                  <Button type="submit" className="w-full" disabled={loading}>
-                    {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Criar conta
-                  </Button>
-                  <p className="text-center text-xs text-muted-foreground">
-                    Cadastro requer convite. Solicite ao seu gestor.
+                  Esqueci minha senha
+                </button>
+              </div>
+              <Button type="submit" className={BOTAO} disabled={loading}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Entrar
+              </Button>
+              <p className="pt-1 text-center text-xs text-white/80">
+                Recebeu um convite?{" "}
+                <button
+                  type="button"
+                  onClick={() => setModo("cadastrar")}
+                  className="font-semibold text-white underline-offset-4 hover:underline"
+                >
+                  Criar conta
+                </button>
+              </p>
+            </form>
+          ) : (
+            <form onSubmit={signupForm.handleSubmit(onSignup)} className="mt-7 space-y-3.5">
+              <div>
+                <h1 className="text-xl font-semibold text-white">Criar conta</h1>
+                <p className="mt-1 text-xs text-white/80">
+                  O cadastro precisa do código de convite enviado pelo gestor.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="su-nome" className={ROTULO}>
+                  Nome
+                </Label>
+                <Input id="su-nome" className={CAMPO} {...signupForm.register("nome")} />
+                {signupForm.formState.errors.nome && (
+                  <p className="text-xs text-rose-100">
+                    {signupForm.formState.errors.nome.message}
                   </p>
-                </form>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="su-email" className={ROTULO}>
+                  E-mail
+                </Label>
+                <Input
+                  id="su-email"
+                  type="email"
+                  className={CAMPO}
+                  {...signupForm.register("email")}
+                />
+                {signupForm.formState.errors.email && (
+                  <p className="text-xs text-rose-100">
+                    {signupForm.formState.errors.email.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="su-pass" className={ROTULO}>
+                  Senha
+                </Label>
+                <Input
+                  id="su-pass"
+                  type="password"
+                  autoComplete="new-password"
+                  className={CAMPO}
+                  {...signupForm.register("password")}
+                />
+                {signupForm.formState.errors.password && (
+                  <p className="text-xs text-rose-100">
+                    {signupForm.formState.errors.password.message}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="su-invite" className={ROTULO}>
+                  Código de convite
+                </Label>
+                <Input
+                  id="su-invite"
+                  placeholder="Cole aqui o código recebido"
+                  className={CAMPO}
+                  {...signupForm.register("invite")}
+                />
+                {signupForm.formState.errors.invite && (
+                  <p className="text-xs text-rose-100">
+                    {signupForm.formState.errors.invite.message}
+                  </p>
+                )}
+              </div>
+              <Button type="submit" className={BOTAO} disabled={loading}>
+                {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Criar conta
+              </Button>
+              <p className="pt-1 text-center text-xs text-white/80">
+                Já tem conta?{" "}
+                <button
+                  type="button"
+                  onClick={() => setModo("entrar")}
+                  className="font-semibold text-white underline-offset-4 hover:underline"
+                >
+                  Entrar
+                </button>
+              </p>
+            </form>
+          )}
+        </div>
+      </main>
     </div>
   );
 }
