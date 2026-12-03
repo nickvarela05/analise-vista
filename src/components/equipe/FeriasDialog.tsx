@@ -16,6 +16,7 @@ import { DialogHero } from "@/components/shared/DialogHero";
 import { DialogSection } from "@/components/shared/DialogSection";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
+import { useEnvioUnico } from "@/hooks/use-envio-unico";
 import { feriasSchema } from "@/lib/schemas/ferias";
 
 export function FeriasDialog({
@@ -43,8 +44,14 @@ export function FeriasDialog({
     return Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
   }, [form.data_inicio, form.data_fim]);
 
+  const envio = useEnvioUnico();
+
   const salvar = async (e: React.FormEvent) => {
     e.preventDefault();
+    await envio.executar(gravar);
+  };
+
+  const gravar = async () => {
     const parsed = feriasSchema.safeParse({
       colaborador_id: colaboradorId,
       ...form,
@@ -130,8 +137,12 @@ export function FeriasDialog({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" className="bg-sky-500 text-white hover:bg-sky-600">
-              Salvar férias
+            <Button
+              type="submit"
+              disabled={envio.enviando}
+              className="bg-sky-500 text-white hover:bg-sky-600"
+            >
+              {envio.enviando ? "Salvando…" : "Salvar férias"}
             </Button>
           </DialogFooter>
         </form>

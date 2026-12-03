@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
+import { useEnvioUnico } from "@/hooks/use-envio-unico";
 import { useAuth } from "@/lib/auth-context";
 import { qk } from "@/lib/queries/keys";
 import { AssigneeCombobox } from "@/components/AssigneeCombobox";
@@ -128,8 +129,14 @@ export function NovaTarefaDialog({
     qc.invalidateQueries({ queryKey: qk.tarefas.all() });
   };
 
+  const envio = useEnvioUnico();
+
   const adicionar = async (e: React.FormEvent) => {
     e.preventDefault();
+    await envio.executar(() => criarTarefa());
+  };
+
+  const criarTarefa = async () => {
     if (duplicata) {
       toast.error("Tarefa duplicada", {
         description:
@@ -345,8 +352,8 @@ export function NovaTarefaDialog({
               <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                 Cancelar
               </Button>
-              <Button type="submit" disabled={!!duplicata}>
-                <Plus className="mr-1.5 h-4 w-4" /> Criar tarefa
+              <Button type="submit" disabled={!!duplicata || envio.enviando}>
+                <Plus className="mr-1.5 h-4 w-4" /> {envio.enviando ? "Criando…" : "Criar tarefa"}
               </Button>
             </div>
           </DialogFooter>
