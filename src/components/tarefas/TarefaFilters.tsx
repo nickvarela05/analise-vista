@@ -145,7 +145,7 @@ export function TarefaFilters({ value, onChange, colabs, lotes = [], contagens }
         <div className="relative w-full sm:w-60">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Buscar tarefas..."
+            placeholder="Título ou descrição…"
             value={value.search}
             onChange={(e) => set({ search: e.target.value })}
             className="h-9 w-full pl-8"

@@ -37,6 +37,16 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { supabase } from "@/integrations/supabase/client";
 import { useEnvioUnico } from "@/hooks/use-envio-unico";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useAuth } from "@/lib/auth-context";
 import { AssigneeCombobox } from "@/components/AssigneeCombobox";
 import { opcoesResponsavel } from "@/lib/domain/cargos";
@@ -183,6 +193,31 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
 
   // Antes do `return null`: hooks não podem vir depois de um retorno antecipado.
   const envioComentario = useEnvioUnico();
+
+  // Fechar o painel descartava as alterações sem avisar: o analista mudava o status, fechava e
+  // perdia a mudança (bateria de IHC, A-05, 03/12/2026). Agora pergunta antes.
+  const [confirmarDescarte, setConfirmarDescarte] = React.useState(false);
+  const pendencias = [
+    draft.status !== (tarefa?.status ?? "") && "status",
+    draft.prioridade !== (tarefa?.prioridade ?? "") && "prioridade",
+    (draft.data_prevista ?? "") !== (tarefa?.data_prevista ?? "") && "prazo",
+    (draft.demanda_id ?? null) !== (tarefa?.demanda_id ?? null) && "demanda",
+    draft.em_teste !== (tarefa?.em_teste ?? false) && "marca Em teste",
+    (draft.descricao ?? "") !== (tarefa?.descricao ?? "") && "descrição",
+    novoComentario.trim() !== "" && "comentário não enviado",
+  ].filter((p): p is string => typeof p === "string" && p !== "");
+  const tentarFechar = (aberto: boolean) => {
+    if (!aberto && pendencias.length > 0) {
+      setConfirmarDescarte(true);
+      return;
+    }
+    onOpenChange(aberto);
+  };
+  const descartarEFechar = () => {
+    setConfirmarDescarte(false);
+    setNovoComentario("");
+    onOpenChange(false);
+  };
 
   if (!tarefa) return null;
   const idTarefa = tarefa.id;
@@ -341,462 +376,491 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
     checklist.length > 0 ? Math.round((checklistDone / checklist.length) * 100) : 0;
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto p-4 sm:max-w-2xl sm:p-6">
-        <SheetHeader className="sr-only">
-          <SheetTitle>{tarefa.titulo}</SheetTitle>
-        </SheetHeader>
-        <DialogHero
-          icon={ListChecks}
-          tone="primary"
-          eyebrow="Tarefa"
-          title={tarefa.titulo}
-          chips={
-            <>
-              <Badge variant="outline" className={`capitalize ${statusVariant(tarefa.status)}`}>
-                {STATUS_LABEL[tarefa.status] ?? tarefa.status}
-              </Badge>
-              <Badge variant="outline" className={`capitalize ${prioVariant(tarefa.prioridade)}`}>
-                {prioridadeLabel(tarefa.prioridade)}
-              </Badge>
-              {tarefa.em_teste && (
-                <Badge variant="outline" className="gap-1 border-info/30 bg-info/5 text-info">
-                  <FlaskConical className="h-3 w-3" /> em teste
+    <>
+      <Sheet open={open} onOpenChange={tentarFechar}>
+        <SheetContent className="w-full overflow-y-auto p-4 sm:max-w-2xl sm:p-6">
+          <SheetHeader className="sr-only">
+            <SheetTitle>{tarefa.titulo}</SheetTitle>
+          </SheetHeader>
+          <DialogHero
+            icon={ListChecks}
+            tone="primary"
+            eyebrow="Tarefa"
+            title={tarefa.titulo}
+            chips={
+              <>
+                <Badge variant="outline" className={`capitalize ${statusVariant(tarefa.status)}`}>
+                  {STATUS_LABEL[tarefa.status] ?? tarefa.status}
                 </Badge>
-              )}
-            </>
-          }
-        />
+                <Badge variant="outline" className={`capitalize ${prioVariant(tarefa.prioridade)}`}>
+                  {prioridadeLabel(tarefa.prioridade)}
+                </Badge>
+                {tarefa.em_teste && (
+                  <Badge variant="outline" className="gap-1 border-info/30 bg-info/5 text-info">
+                    <FlaskConical className="h-3 w-3" /> em teste
+                  </Badge>
+                )}
+              </>
+            }
+          />
 
-        {/* Dados do e-mail de homologação (sistema, data, observação e link do ambiente) */}
-        {(tarefa.sistema ||
-          tarefa.link_homologacao ||
-          tarefa.observacao_homologacao ||
-          tarefa.data_homologacao) && (
-          <div className="mt-4 space-y-2 rounded-lg border border-sky-500/25 bg-sky-500/5 p-3 text-xs">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Homologação
-              </span>
-              {tarefa.sistema && (
-                <span>
-                  <span className="text-muted-foreground">Sistema:</span>{" "}
-                  <span className="font-medium">{tarefa.sistema}</span>
+          {/* Dados do e-mail de homologação (sistema, data, observação e link do ambiente) */}
+          {(tarefa.sistema ||
+            tarefa.link_homologacao ||
+            tarefa.observacao_homologacao ||
+            tarefa.data_homologacao) && (
+            <div className="mt-4 space-y-2 rounded-lg border border-sky-500/25 bg-sky-500/5 p-3 text-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Homologação
                 </span>
-              )}
-              {tarefa.data_homologacao && (
-                <span>
-                  <span className="text-muted-foreground">Disponível desde:</span>{" "}
-                  <span className="font-medium">
-                    {tarefa.data_homologacao.split("-").reverse().join("/")}
+                {tarefa.sistema && (
+                  <span>
+                    <span className="text-muted-foreground">Sistema:</span>{" "}
+                    <span className="font-medium">{tarefa.sistema}</span>
                   </span>
-                </span>
+                )}
+                {tarefa.data_homologacao && (
+                  <span>
+                    <span className="text-muted-foreground">Disponível desde:</span>{" "}
+                    <span className="font-medium">
+                      {tarefa.data_homologacao.split("-").reverse().join("/")}
+                    </span>
+                  </span>
+                )}
+              </div>
+              {tarefa.observacao_homologacao && (
+                <p>
+                  <span className="text-muted-foreground">Observação do desenvolvimento:</span>{" "}
+                  {tarefa.observacao_homologacao}
+                </p>
+              )}
+              {tarefa.link_homologacao && (
+                <a
+                  href={tarefa.link_homologacao}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 break-all font-medium text-primary underline-offset-2 hover:underline"
+                >
+                  Abrir ambiente de homologação ↗
+                </a>
               )}
             </div>
-            {tarefa.observacao_homologacao && (
-              <p>
-                <span className="text-muted-foreground">Observação do desenvolvimento:</span>{" "}
-                {tarefa.observacao_homologacao}
-              </p>
-            )}
-            {tarefa.link_homologacao && (
-              <a
-                href={tarefa.link_homologacao}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 break-all font-medium text-primary underline-offset-2 hover:underline"
+          )}
+
+          <LiberacaoProducao tarefa={tarefa} />
+
+          {/* Painel rápido de edição */}
+          <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border p-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Status</Label>
+              <Select
+                value={draft.status}
+                onValueChange={(v) => setDraft((d) => ({ ...d, status: v }))}
               >
-                Abrir ambiente de homologação ↗
-              </a>
-            )}
-          </div>
-        )}
-
-        <LiberacaoProducao tarefa={tarefa} />
-
-        {/* Painel rápido de edição */}
-        <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border p-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Status</Label>
-            <Select
-              value={draft.status}
-              onValueChange={(v) => setDraft((d) => ({ ...d, status: v }))}
-            >
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {WORKFLOW.map((s) => (
-                  <SelectItem key={s} value={s} className="text-xs">
-                    {STATUS_LABEL[s]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Prioridade</Label>
-            <Select
-              value={draft.prioridade}
-              onValueChange={(v) => setDraft((d) => ({ ...d, prioridade: v }))}
-            >
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PRIO.map((p) => (
-                  <SelectItem key={p} value={p} className="text-xs capitalize">
-                    {prioridadeLabel(p)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">
-              Prazo <span className="text-muted-foreground">(opcional)</span>
-            </Label>
-            <Input
-              type="date"
-              className="h-8 text-xs"
-              value={draft.data_prevista ?? ""}
-              onChange={(e) => setDraft((d) => ({ ...d, data_prevista: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Demanda vinculada</Label>
-            <Select
-              value={draft.demanda_id ?? "none"}
-              onValueChange={(v) =>
-                setDraft((d) => ({ ...d, demanda_id: v === "none" ? null : v }))
-              }
-            >
-              <SelectTrigger className="h-8 text-xs">
-                <SelectValue placeholder="Nenhuma" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none" className="text-xs">
-                  Nenhuma
-                </SelectItem>
-                {demandas.map((d) => (
-                  <SelectItem key={d.id} value={d.id} className="text-xs">
-                    {d.titulo}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label className="text-xs">Atribuir a</Label>
-            <AssigneeCombobox
-              options={opcoesResponsavel(colabs, tarefa.responsaveis_ids ?? [])}
-              selectedIds={tarefa.responsaveis_ids ?? []}
-              equipeToda={!!tarefa.equipe_toda}
-              onChange={async (n) => {
-                // Update otimista: aplica no cache antes do round-trip.
-                const key = ["tarefas"] as const;
-                const previous = qc.getQueryData<TarefaRow[]>(key);
-                if (previous && idTarefa) {
-                  qc.setQueryData<TarefaRow[]>(
-                    key,
-                    previous.map((t) =>
-                      t.id === idTarefa
-                        ? { ...t, responsaveis_ids: n.selectedIds, equipe_toda: n.equipeToda }
-                        : t,
-                    ),
-                  );
-                }
-                const { error } = await supabase
-                  .from("todo")
-                  .update({ responsaveis_ids: n.selectedIds, equipe_toda: n.equipeToda })
-                  .eq("id", idTarefa);
-                if (error) {
-                  if (previous) qc.setQueryData(key, previous);
-                  toast.error("Erro ao atribuir", { description: error.message });
-                  return;
-                }
-                // Histórico em fire-and-forget — sem await.
-                logHistorico(
-                  "responsaveis",
-                  null,
-                  n.equipeToda ? "Equipe toda" : `${n.selectedIds.length} pessoa(s)`,
-                );
-              }}
-            />
-          </div>
-          <label className="flex items-start gap-2 rounded-md border border-info/30 bg-info/5 p-2 sm:col-span-2 cursor-pointer hover:bg-info/10 transition">
-            <Checkbox
-              checked={draft.em_teste}
-              onCheckedChange={(v) => setDraft((d) => ({ ...d, em_teste: v === true }))}
-              className="mt-0.5"
-            />
-            <span className="flex items-center gap-1.5 text-xs font-medium">
-              <FlaskConical className="h-3.5 w-3.5 text-info" />
-              Em teste
-              <span className="text-muted-foreground font-normal">
-                — tarefa sob teste/validação
-              </span>
-            </span>
-          </label>
-          <div className="flex justify-end gap-2 sm:col-span-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                setDraft({
-                  status: tarefa.status ?? "",
-                  prioridade: tarefa.prioridade ?? "",
-                  data_prevista: tarefa.data_prevista ?? "",
-                  demanda_id: tarefa.demanda_id ?? null,
-                  em_teste: tarefa.em_teste ?? false,
-                  descricao: tarefa.descricao ?? "",
-                })
-              }
-              disabled={!dirty || salvando}
-            >
-              Descartar
-            </Button>
-            <Button size="sm" onClick={salvarEdicao} disabled={!dirty || salvando}>
-              {salvando ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-              Salvar
-            </Button>
-          </div>
-        </div>
-
-        <div className="mt-4 space-y-1.5">
-          <Label className="text-xs">Descrição</Label>
-          <Textarea
-            value={draft.descricao ?? ""}
-            onChange={(e) => setDraft((d) => ({ ...d, descricao: e.target.value }))}
-            placeholder="Adicione uma descrição para a tarefa..."
-            className="min-h-24 text-sm"
-          />
-        </div>
-
-        <Tabs defaultValue="comentarios" className="mt-4">
-          <TabsList className="grid w-full grid-cols-4">
-            <TabsTrigger value="comentarios" className="text-xs">
-              <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
-              {comentarios.length || ""} Coments
-            </TabsTrigger>
-            <TabsTrigger value="checklist" className="text-xs">
-              <ListChecks className="mr-1.5 h-3.5 w-3.5" />
-              {checklist.length > 0 ? `${checklistDone}/${checklist.length}` : "Checklist"}
-            </TabsTrigger>
-            <TabsTrigger value="anexos" className="text-xs">
-              <Paperclip className="mr-1.5 h-3.5 w-3.5" />
-              {anexos.length || ""} Anexos
-            </TabsTrigger>
-            <TabsTrigger value="historico" className="text-xs">
-              <History className="mr-1.5 h-3.5 w-3.5" />
-              Histórico
-            </TabsTrigger>
-          </TabsList>
-
-          {/* COMENTÁRIOS */}
-          <TabsContent value="comentarios" className="mt-3 space-y-3">
-            <ScrollArea className="h-64 rounded-md border p-2">
-              {comentarios.length === 0 ? (
-                <p className="py-8 text-center text-xs text-muted-foreground">
-                  Nenhum comentário ainda.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {comentarios.map((c) => (
-                    <div key={c.id} className="flex gap-2">
-                      <Avatar className="h-7 w-7">
-                        <AvatarFallback className="bg-primary/15 text-[10px] text-primary">
-                          {(c.autor_nome ?? "?")
-                            .split(" ")
-                            .map((p) => p[0])
-                            .slice(0, 2)
-                            .join("")
-                            .toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 rounded-md bg-muted/50 px-2.5 py-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-medium">{c.autor_nome}</span>
-                          <span className="text-[10px] text-muted-foreground">
-                            {format(new Date(c.created_at), "dd/MM HH:mm", { locale: ptBR })}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 whitespace-pre-wrap text-xs">{c.conteudo}</p>
-                      </div>
-                    </div>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {WORKFLOW.map((s) => (
+                    <SelectItem key={s} value={s} className="text-xs">
+                      {STATUS_LABEL[s]}
+                    </SelectItem>
                   ))}
-                </div>
-              )}
-            </ScrollArea>
-            <div className="flex gap-2">
-              <Textarea
-                rows={2}
-                placeholder="Escreva um comentário..."
-                value={novoComentario}
-                onChange={(e) => setNovoComentario(e.target.value)}
-                className="text-xs"
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Prioridade</Label>
+              <Select
+                value={draft.prioridade}
+                onValueChange={(v) => setDraft((d) => ({ ...d, prioridade: v }))}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PRIO.map((p) => (
+                    <SelectItem key={p} value={p} className="text-xs capitalize">
+                      {prioridadeLabel(p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">
+                Prazo <span className="text-muted-foreground">(opcional)</span>
+              </Label>
+              <Input
+                type="date"
+                className="h-8 text-xs"
+                value={draft.data_prevista ?? ""}
+                onChange={(e) => setDraft((d) => ({ ...d, data_prevista: e.target.value }))}
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Demanda vinculada</Label>
+              <Select
+                value={draft.demanda_id ?? "none"}
+                onValueChange={(v) =>
+                  setDraft((d) => ({ ...d, demanda_id: v === "none" ? null : v }))
+                }
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Nenhuma" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs">
+                    Nenhuma
+                  </SelectItem>
+                  {demandas.map((d) => (
+                    <SelectItem key={d.id} value={d.id} className="text-xs">
+                      {d.titulo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label className="text-xs">Atribuir a</Label>
+              <AssigneeCombobox
+                options={opcoesResponsavel(colabs, tarefa.responsaveis_ids ?? [])}
+                selectedIds={tarefa.responsaveis_ids ?? []}
+                equipeToda={!!tarefa.equipe_toda}
+                onChange={async (n) => {
+                  // Update otimista: aplica no cache antes do round-trip.
+                  const key = ["tarefas"] as const;
+                  const previous = qc.getQueryData<TarefaRow[]>(key);
+                  if (previous && idTarefa) {
+                    qc.setQueryData<TarefaRow[]>(
+                      key,
+                      previous.map((t) =>
+                        t.id === idTarefa
+                          ? { ...t, responsaveis_ids: n.selectedIds, equipe_toda: n.equipeToda }
+                          : t,
+                      ),
+                    );
+                  }
+                  const { error } = await supabase
+                    .from("todo")
+                    .update({ responsaveis_ids: n.selectedIds, equipe_toda: n.equipeToda })
+                    .eq("id", idTarefa);
+                  if (error) {
+                    if (previous) qc.setQueryData(key, previous);
+                    toast.error("Erro ao atribuir", { description: error.message });
+                    return;
+                  }
+                  // Histórico em fire-and-forget — sem await.
+                  logHistorico(
+                    "responsaveis",
+                    null,
+                    n.equipeToda ? "Equipe toda" : `${n.selectedIds.length} pessoa(s)`,
+                  );
+                }}
+              />
+            </div>
+            <label className="flex items-start gap-2 rounded-md border border-info/30 bg-info/5 p-2 sm:col-span-2 cursor-pointer hover:bg-info/10 transition">
+              <Checkbox
+                checked={draft.em_teste}
+                onCheckedChange={(v) => setDraft((d) => ({ ...d, em_teste: v === true }))}
+                className="mt-0.5"
+              />
+              <span className="flex items-center gap-1.5 text-xs font-medium">
+                <FlaskConical className="h-3.5 w-3.5 text-info" />
+                Em teste
+                <span className="text-muted-foreground font-normal">
+                  — tarefa sob teste/validação
+                </span>
+              </span>
+            </label>
+            <div className="flex justify-end gap-2 sm:col-span-2">
               <Button
                 size="sm"
-                onClick={adicionarComentario}
-                disabled={!novoComentario.trim() || envioComentario.enviando}
-                aria-label="Enviar comentário"
+                variant="outline"
+                onClick={() =>
+                  setDraft({
+                    status: tarefa.status ?? "",
+                    prioridade: tarefa.prioridade ?? "",
+                    data_prevista: tarefa.data_prevista ?? "",
+                    demanda_id: tarefa.demanda_id ?? null,
+                    em_teste: tarefa.em_teste ?? false,
+                    descricao: tarefa.descricao ?? "",
+                  })
+                }
+                disabled={!dirty || salvando}
               >
-                <Send className="h-3.5 w-3.5" />
+                Descartar
+              </Button>
+              <Button size="sm" onClick={salvarEdicao} disabled={!dirty || salvando}>
+                {salvando ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                Salvar
               </Button>
             </div>
-          </TabsContent>
+          </div>
 
-          {/* CHECKLIST */}
-          <TabsContent value="checklist" className="mt-3 space-y-3">
-            {checklist.length > 0 && (
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Progresso</span>
-                  <span className="font-medium">{checklistPct}%</span>
-                </div>
-                <Progress value={checklistPct} className="h-1.5" />
-              </div>
-            )}
-            <div className="space-y-1.5">
-              {checklist.map((item) => (
-                <div
-                  key={item.id}
-                  className="group flex items-center gap-2 rounded-md border px-2 py-1.5"
+          <div className="mt-4 space-y-1.5">
+            <Label className="text-xs">Descrição</Label>
+            <Textarea
+              value={draft.descricao ?? ""}
+              onChange={(e) => setDraft((d) => ({ ...d, descricao: e.target.value }))}
+              placeholder="Adicione uma descrição para a tarefa..."
+              className="min-h-24 text-sm"
+            />
+          </div>
+
+          <Tabs defaultValue="comentarios" className="mt-4">
+            <TabsList className="grid w-full grid-cols-4">
+              <TabsTrigger value="comentarios" className="text-xs">
+                <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
+                {comentarios.length || ""} Coments
+              </TabsTrigger>
+              <TabsTrigger value="checklist" className="text-xs">
+                <ListChecks className="mr-1.5 h-3.5 w-3.5" />
+                {checklist.length > 0 ? `${checklistDone}/${checklist.length}` : "Checklist"}
+              </TabsTrigger>
+              <TabsTrigger value="anexos" className="text-xs">
+                <Paperclip className="mr-1.5 h-3.5 w-3.5" />
+                {anexos.length || ""} Anexos
+              </TabsTrigger>
+              <TabsTrigger value="historico" className="text-xs">
+                <History className="mr-1.5 h-3.5 w-3.5" />
+                Histórico
+              </TabsTrigger>
+            </TabsList>
+
+            {/* COMENTÁRIOS */}
+            <TabsContent value="comentarios" className="mt-3 space-y-3">
+              <ScrollArea className="h-64 rounded-md border p-2">
+                {comentarios.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-muted-foreground">
+                    Nenhum comentário ainda.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {comentarios.map((c) => (
+                      <div key={c.id} className="flex gap-2">
+                        <Avatar className="h-7 w-7">
+                          <AvatarFallback className="bg-primary/15 text-[10px] text-primary">
+                            {(c.autor_nome ?? "?")
+                              .split(" ")
+                              .map((p) => p[0])
+                              .slice(0, 2)
+                              .join("")
+                              .toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 rounded-md bg-muted/50 px-2.5 py-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium">{c.autor_nome}</span>
+                            <span className="text-[10px] text-muted-foreground">
+                              {format(new Date(c.created_at), "dd/MM HH:mm", { locale: ptBR })}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 whitespace-pre-wrap text-xs">{c.conteudo}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+              <div className="flex gap-2">
+                <Textarea
+                  rows={2}
+                  placeholder="Escreva um comentário..."
+                  value={novoComentario}
+                  onChange={(e) => setNovoComentario(e.target.value)}
+                  className="text-xs"
+                />
+                <Button
+                  size="sm"
+                  onClick={adicionarComentario}
+                  disabled={!novoComentario.trim() || envioComentario.enviando}
+                  aria-label="Enviar comentário"
                 >
-                  <Checkbox
-                    checked={item.concluido}
-                    onCheckedChange={(v) => toggleChecklist(item.id, !!v)}
-                  />
-                  <span
-                    className={`flex-1 text-xs ${item.concluido ? "text-muted-foreground line-through" : ""}`}
-                  >
-                    {item.texto}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6 opacity-0 transition group-hover:opacity-100"
-                    onClick={() => removerChecklist(item.id)}
-                  >
-                    <Trash2 className="h-3 w-3 text-muted-foreground" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <Input
-                placeholder="Novo item..."
-                value={novoChecklistItem}
-                onChange={(e) => setNovoChecklistItem(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), adicionarChecklist())}
-                className="h-8 text-xs"
-              />
-              <Button size="sm" onClick={adicionarChecklist} disabled={!novoChecklistItem.trim()}>
-                <Plus className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </TabsContent>
+                  <Send className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </TabsContent>
 
-          {/* ANEXOS */}
-          <TabsContent value="anexos" className="mt-3 space-y-3">
-            <div className="space-y-1.5">
-              {anexos.length === 0 ? (
-                <p className="rounded-md border border-dashed py-6 text-center text-xs text-muted-foreground">
-                  Nenhum anexo
-                </p>
-              ) : (
-                anexos.map((a) => (
+            {/* CHECKLIST */}
+            <TabsContent value="checklist" className="mt-3 space-y-3">
+              {checklist.length > 0 && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Progresso</span>
+                    <span className="font-medium">{checklistPct}%</span>
+                  </div>
+                  <Progress value={checklistPct} className="h-1.5" />
+                </div>
+              )}
+              <div className="space-y-1.5">
+                {checklist.map((item) => (
                   <div
-                    key={a.id}
+                    key={item.id}
                     className="group flex items-center gap-2 rounded-md border px-2 py-1.5"
                   >
-                    <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium">{a.nome_arquivo}</p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {a.autor_nome} ·{" "}
-                        {format(new Date(a.created_at), "dd/MM HH:mm", { locale: ptBR })}
-                        {a.tamanho_bytes ? ` · ${(a.tamanho_bytes / 1024).toFixed(0)} KB` : ""}
-                      </p>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-6 w-6"
-                      onClick={() => baixarAnexo(a.storage_path, a.nome_arquivo)}
+                    <Checkbox
+                      checked={item.concluido}
+                      onCheckedChange={(v) => toggleChecklist(item.id, !!v)}
+                    />
+                    <span
+                      className={`flex-1 text-xs ${item.concluido ? "text-muted-foreground line-through" : ""}`}
                     >
-                      <Download className="h-3 w-3" />
-                    </Button>
+                      {item.texto}
+                    </span>
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-6 w-6 opacity-0 transition group-hover:opacity-100"
-                      onClick={() => removerAnexo(a.id, a.storage_path)}
+                      onClick={() => removerChecklist(item.id)}
                     >
                       <Trash2 className="h-3 w-3 text-muted-foreground" />
                     </Button>
                   </div>
-                ))
-              )}
-            </div>
-            <div>
-              <Input
-                ref={fileInputRef}
-                type="file"
-                disabled={uploadingFile}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) uploadAnexo(f);
-                }}
-                className="h-8 text-xs"
-              />
-              {uploadingFile && (
-                <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Enviando...
-                </p>
-              )}
-            </div>
-          </TabsContent>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  placeholder="Novo item..."
+                  value={novoChecklistItem}
+                  onChange={(e) => setNovoChecklistItem(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), adicionarChecklist())}
+                  className="h-8 text-xs"
+                />
+                <Button size="sm" onClick={adicionarChecklist} disabled={!novoChecklistItem.trim()}>
+                  <Plus className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </TabsContent>
 
-          {/* HISTÓRICO */}
-          <TabsContent value="historico" className="mt-3">
-            <ScrollArea className="h-64 rounded-md border p-2">
-              {historico.length === 0 ? (
-                <p className="py-8 text-center text-xs text-muted-foreground">
-                  Sem alterações registradas.
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {historico.map((h) => (
-                    <div key={h.id} className="flex items-start gap-2 text-xs">
-                      <div className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
-                      <div className="flex-1">
-                        <p>
-                          <span className="font-medium">{h.autor_nome ?? "Sistema"}</span>{" "}
-                          <span className="text-muted-foreground">alterou</span>{" "}
-                          <span className="font-medium">{h.campo}</span>
-                          {h.valor_novo && (
-                            <>
-                              {" "}
-                              <span className="text-muted-foreground">para</span>{" "}
-                              <span className="font-medium">{h.valor_novo}</span>
-                            </>
-                          )}
-                        </p>
+            {/* ANEXOS */}
+            <TabsContent value="anexos" className="mt-3 space-y-3">
+              <div className="space-y-1.5">
+                {anexos.length === 0 ? (
+                  <p className="rounded-md border border-dashed py-6 text-center text-xs text-muted-foreground">
+                    Nenhum anexo
+                  </p>
+                ) : (
+                  anexos.map((a) => (
+                    <div
+                      key={a.id}
+                      className="group flex items-center gap-2 rounded-md border px-2 py-1.5"
+                    >
+                      <Paperclip className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-medium">{a.nome_arquivo}</p>
                         <p className="text-[10px] text-muted-foreground">
-                          {format(new Date(h.created_at), "dd/MM/yyyy HH:mm", { locale: ptBR })}
+                          {a.autor_nome} ·{" "}
+                          {format(new Date(a.created_at), "dd/MM HH:mm", { locale: ptBR })}
+                          {a.tamanho_bytes ? ` · ${(a.tamanho_bytes / 1024).toFixed(0)} KB` : ""}
                         </p>
                       </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6"
+                        onClick={() => baixarAnexo(a.storage_path, a.nome_arquivo)}
+                      >
+                        <Download className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 opacity-0 transition group-hover:opacity-100"
+                        onClick={() => removerAnexo(a.id, a.storage_path)}
+                      >
+                        <Trash2 className="h-3 w-3 text-muted-foreground" />
+                      </Button>
                     </div>
-                  ))}
-                </div>
-              )}
-            </ScrollArea>
-          </TabsContent>
-        </Tabs>
-        {obs.dialogo}
-      </SheetContent>
-    </Sheet>
+                  ))
+                )}
+              </div>
+              <div>
+                <Input
+                  ref={fileInputRef}
+                  type="file"
+                  disabled={uploadingFile}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) uploadAnexo(f);
+                  }}
+                  className="h-8 text-xs"
+                />
+                {uploadingFile && (
+                  <p className="mt-1 flex items-center gap-1 text-[10px] text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" /> Enviando...
+                  </p>
+                )}
+              </div>
+            </TabsContent>
+
+            {/* HISTÓRICO */}
+            <TabsContent value="historico" className="mt-3">
+              <ScrollArea className="h-64 rounded-md border p-2">
+                {historico.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-muted-foreground">
+                    Sem alterações registradas.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {historico.map((h) => (
+                      <div key={h.id} className="flex items-start gap-2 text-xs">
+                        <div className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                        <div className="flex-1">
+                          <p>
+                            <span className="font-medium">{h.autor_nome ?? "Sistema"}</span>{" "}
+                            <span className="text-muted-foreground">alterou</span>{" "}
+                            <span className="font-medium">{h.campo}</span>
+                            {h.valor_novo && (
+                              <>
+                                {" "}
+                                <span className="text-muted-foreground">para</span>{" "}
+                                <span className="font-medium">{h.valor_novo}</span>
+                              </>
+                            )}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {format(new Date(h.created_at), "dd/MM/yyyy HH:mm", { locale: ptBR })}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ScrollArea>
+            </TabsContent>
+          </Tabs>
+          {obs.dialogo}
+        </SheetContent>
+      </Sheet>
+
+      <AlertDialog open={confirmarDescarte} onOpenChange={setConfirmarDescarte}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Alterações não salvas: {juntarComE(pendencias)}. Se fechar agora, elas serão perdidas.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Continuar editando</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={descartarEFechar}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Descartar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
+}
+
+/** ["status", "prioridade", "prazo"] → "status, prioridade e prazo". */
+function juntarComE(itens: string[]): string {
+  return itens.length <= 1
+    ? (itens[0] ?? "")
+    : `${itens.slice(0, -1).join(", ")} e ${itens.at(-1)}`;
 }

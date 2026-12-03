@@ -37,7 +37,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useTarefasData } from "@/components/tarefas/useTarefasData";
+import { TAREFA_COLUMNS, useTarefasData } from "@/components/tarefas/useTarefasData";
+import { tarefaCasaBusca, termoDeBusca, textoDeBusca } from "@/components/tarefas/lib/buscaTarefas";
 import { NovaTarefaDialog } from "@/components/tarefas/NovaTarefaDialog";
 import { ReceberPacoteDialog } from "@/components/tarefas/ReceberPacoteDialog";
 import { FecharRodadaDialog } from "@/components/tarefas/FecharRodadaDialog";
@@ -56,12 +57,14 @@ import { EsqueletoKanban, EsqueletoLista } from "@/components/shared/Esqueletos"
  * filtrado pela pessoa (`?responsavel=<id>`) ou pelas tarefas sem responsável
  * (`?semResponsavel=true`).
  */
-type BuscaTarefas = { responsavel?: string; semResponsavel?: boolean };
+type BuscaTarefas = { responsavel?: string; semResponsavel?: boolean; tarefa?: string };
 
 export const Route = createFileRoute("/tarefas")({
   validateSearch: (s: Record<string, unknown>): BuscaTarefas => ({
     responsavel: typeof s.responsavel === "string" ? s.responsavel : undefined,
     semResponsavel: s.semResponsavel === true || s.semResponsavel === "true" ? true : undefined,
+    // A busca global (Ctrl+K) abre a tarefa pelo id (03/12/2026).
+    tarefa: typeof s.tarefa === "string" ? s.tarefa : undefined,
   }),
   errorComponent: RouteErrorBoundary,
   component: TarefasRoute,
@@ -108,41 +111,52 @@ function Tarefas() {
     return opcoesResponsavel(colabs, [...atribuidos]);
   }, [colabs, tarefas]);
 
+  // Texto de busca de cada tarefa, sem acento e com os espaços reduzidos, calculado só quando a
+  // lista muda, e não a cada tecla (bateria de IHC, A-03, 03/12/2026).
+  const textosBusca = React.useMemo(
+    () => new Map(tarefas.map((t) => [t.id, textoDeBusca(t)])),
+    [tarefas],
+  );
+
   // Aplica filtros
-  const passa = React.useCallback((t: TarefaRow, f: TarefaFiltersState) => {
-    const today = startOfDay(new Date());
-    const week = addDays(today, 7);
-    if (f.search && !t.titulo.toLowerCase().includes(f.search.toLowerCase())) return false;
-    if (f.prioridades.length && !f.prioridades.includes(t.prioridade)) return false;
-    // Mesma regra da fila da Central: sem a lista nova, vale o responsável antigo.
-    const lista = (t.responsaveis_ids ?? []) as string[];
-    const ids = lista.length ? lista : t.responsavel_id ? [t.responsavel_id] : [];
-    if (f.responsaveis.length) {
-      if (!f.responsaveis.some((r) => ids.includes(r)) && !t.equipe_toda) return false;
-    }
-    if (f.semResponsavel && (ids.length > 0 || t.equipe_toda)) return false;
-    if (f.comDemanda === "sim" && !t.demanda_id) return false;
-    if (f.comDemanda === "nao" && t.demanda_id) return false;
-    if (f.emTeste && !t.em_teste) return false;
-    if (f.origem === "homologacao" && t.origem_importacao !== "homologacao") return false;
-    if (f.origem === "manual" && t.origem_importacao) return false;
-    if (f.lotes.length && (!t.lote_importacao_id || !f.lotes.includes(t.lote_importacao_id)))
-      return false;
-    if (f.prazo !== "todos") {
-      const prazo = parseDateOnly(t.data_prevista);
-      if (f.prazo === "sem_prazo" && prazo) return false;
-      if (f.prazo !== "sem_prazo" && !prazo) return false;
-      if (prazo) {
-        const finalizada = ["producao", "aprovado"].includes(t.status);
-        if (f.prazo === "atrasadas" && (!isPast(prazo) || isToday(prazo) || finalizada))
-          return false;
-        if (f.prazo === "hoje" && !isToday(prazo)) return false;
-        if (f.prazo === "semana" && !isWithinInterval(prazo, { start: today, end: week }))
-          return false;
+  const passa = React.useCallback(
+    (t: TarefaRow, f: TarefaFiltersState) => {
+      const today = startOfDay(new Date());
+      const week = addDays(today, 7);
+      const termo = termoDeBusca(f.search);
+      if (termo && !tarefaCasaBusca(textosBusca.get(t.id) ?? textoDeBusca(t), termo)) return false;
+      if (f.prioridades.length && !f.prioridades.includes(t.prioridade)) return false;
+      // Mesma regra da fila da Central: sem a lista nova, vale o responsável antigo.
+      const lista = (t.responsaveis_ids ?? []) as string[];
+      const ids = lista.length ? lista : t.responsavel_id ? [t.responsavel_id] : [];
+      if (f.responsaveis.length) {
+        if (!f.responsaveis.some((r) => ids.includes(r)) && !t.equipe_toda) return false;
       }
-    }
-    return true;
-  }, []);
+      if (f.semResponsavel && (ids.length > 0 || t.equipe_toda)) return false;
+      if (f.comDemanda === "sim" && !t.demanda_id) return false;
+      if (f.comDemanda === "nao" && t.demanda_id) return false;
+      if (f.emTeste && !t.em_teste) return false;
+      if (f.origem === "homologacao" && t.origem_importacao !== "homologacao") return false;
+      if (f.origem === "manual" && t.origem_importacao) return false;
+      if (f.lotes.length && (!t.lote_importacao_id || !f.lotes.includes(t.lote_importacao_id)))
+        return false;
+      if (f.prazo !== "todos") {
+        const prazo = parseDateOnly(t.data_prevista);
+        if (f.prazo === "sem_prazo" && prazo) return false;
+        if (f.prazo !== "sem_prazo" && !prazo) return false;
+        if (prazo) {
+          const finalizada = ["producao", "aprovado"].includes(t.status);
+          if (f.prazo === "atrasadas" && (!isPast(prazo) || isToday(prazo) || finalizada))
+            return false;
+          if (f.prazo === "hoje" && !isToday(prazo)) return false;
+          if (f.prazo === "semana" && !isWithinInterval(prazo, { start: today, end: week }))
+            return false;
+        }
+      }
+      return true;
+    },
+    [textosBusca],
+  );
 
   const filtered = React.useMemo(
     () => tarefas.filter((t) => passa(t, filters)),
@@ -157,6 +171,34 @@ function Tarefas() {
     }),
     [tarefas, filters, passa],
   );
+
+  // Abre a tarefa que veio da busca global. A lista só tem as encerradas dos últimos 30 dias
+  // (decisão de 09/10/2026); se a tarefa não estiver nela, busca só aquela linha (bateria de
+  // IHC, A-01 e A-02, 03/12/2026).
+  React.useEffect(() => {
+    const id = busca.tarefa;
+    if (!id || isLoading) return;
+    void navigate({ search: {}, replace: true });
+    const naLista = tarefas.find((t) => t.id === id);
+    if (naLista) {
+      setDrawerTarefa(naLista);
+      setDrawerOpen(true);
+      return;
+    }
+    void (async () => {
+      const { data, error } = await supabase
+        .from("todo")
+        .select(TAREFA_COLUMNS)
+        .eq("id", id)
+        .maybeSingle();
+      if (error || !data) {
+        toast.error("Tarefa não encontrada");
+        return;
+      }
+      setDrawerTarefa(data as TarefaRow);
+      setDrawerOpen(true);
+    })();
+  }, [busca.tarefa, isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sincroniza tarefa do drawer
   React.useEffect(() => {
@@ -455,6 +497,15 @@ function Tarefas() {
           onBulkDelete={bulkDelete}
           onClear={clearSelection}
         />
+      )}
+
+      {/* A lista só tem as encerradas dos últimos 30 dias (decisão de 09/10/2026). Quem busca
+          uma antiga é levado à busca geral, que abre qualquer tarefa (03/12/2026). */}
+      {termoDeBusca(filters.search) && (
+        <p className="-mt-1 px-1 text-xs text-muted-foreground">
+          Tarefas encerradas há mais de 30 dias não aparecem aqui. Para achar uma, use a busca geral
+          (Ctrl+K).
+        </p>
       )}
 
       {isLoading ? (
