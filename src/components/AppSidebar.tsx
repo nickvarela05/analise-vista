@@ -125,8 +125,13 @@ export function AppSidebar() {
           login). Com o menu recolhido não há marca, só os ícones das páginas. */}
       {!collapsed && (
         <SidebarHeader className="px-3 py-4">
-          <Link to="/" className="flex min-w-0 flex-col px-1.5 leading-tight">
-            <span className="text-[15px] font-semibold uppercase tracking-[0.28em] text-sidebar-foreground">
+          {/* Centralizado a pedido do Nickolas (04/12/2026). O pl compensa o espaço que o
+              tracking deixa depois da última letra, senão "NEXUS" fica puxado para a esquerda. */}
+          <Link
+            to="/"
+            className="flex min-w-0 flex-col items-center px-1.5 text-center leading-tight"
+          >
+            <span className="pl-[0.28em] text-[15px] font-semibold uppercase tracking-[0.28em] text-sidebar-foreground">
               Nexus
             </span>
             <span className="mt-1 text-[11px] text-sidebar-foreground/55">
