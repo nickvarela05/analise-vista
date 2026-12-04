@@ -186,7 +186,7 @@ export function useTarefasData() {
     },
   });
 
-  // Últimas mudanças de status por tarefa (log exibido no card).
+  // Última mudança de status por tarefa, mostrada em uma linha no card (até 04/12/2026 eram 3).
   const { data: statusLogMap = {} } = useQuery<StatusLogMap>({
     queryKey: ["tarefas", "status-log"],
     staleTime: 2 * 60_000,
@@ -202,7 +202,7 @@ export function useTarefasData() {
       const m: StatusLogMap = {};
       for (const r of data ?? []) {
         const list = (m[r.todo_id] ??= []);
-        if (list.length >= 3) continue;
+        if (list.length >= 1) continue;
         list.push({
           de: r.valor_antigo,
           para: r.valor_novo,
