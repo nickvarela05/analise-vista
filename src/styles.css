@@ -869,13 +869,19 @@
   --shadow-sm: 0 1px 2px rgb(70 45 20 / 0.08);
   --shadow-md: 0 14px 30px -14px rgb(70 45 20 / 0.32);
 }
-.vidro body {
-  background-color: #d9cdbd;
-  background-image:
+/* O fundo areia mora em variáveis (03/12/2026) porque o login também o usa, em qualquer tema. */
+:root {
+  --fundo-areia-cor: #d9cdbd;
+  --fundo-areia-imagem:
     radial-gradient(1100px 760px at 12% 8%, #efe2d0 0%, transparent 60%),
     radial-gradient(900px 700px at 88% 14%, #c9b39b 0%, transparent 62%),
     radial-gradient(1000px 900px at 70% 100%, #b7c7bd 0%, transparent 60%),
     radial-gradient(800px 600px at 0% 100%, #c4ab8f 0%, transparent 60%);
+}
+.vidro body,
+.fundo-areia {
+  background-color: var(--fundo-areia-cor);
+  background-image: var(--fundo-areia-imagem);
   background-attachment: fixed;
 }
 /* Cartões: vidro "falso" (sem backdrop-filter), com borda de luz e sombra quente. */

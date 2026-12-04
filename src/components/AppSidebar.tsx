@@ -29,7 +29,6 @@ import {
   SidebarFooter,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { NexusMark } from "@/components/NexusMark";
 import { useAuth } from "@/lib/auth-context";
 import { cn, iniciais } from "@/lib/utils";
 
@@ -122,32 +121,20 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="floating">
-      <SidebarHeader className={cn("py-4", collapsed ? "px-0" : "px-3")}>
-        <Link
-          to="/"
-          className={cn("group flex items-center gap-3", collapsed && "justify-center gap-0")}
-        >
-          <div
-            className={cn(
-              "relative flex shrink-0 items-center justify-center rounded-xl bg-primary/12 transition-colors group-hover:bg-primary/20",
-              collapsed ? "h-9 w-9" : "h-10 w-10",
-            )}
-          >
-            <NexusMark className={cn("relative", collapsed ? "h-6 w-6" : "h-7 w-7")} />
-          </div>
-
-          {!collapsed && (
-            <div className="flex min-w-0 flex-col leading-tight">
-              <span className="text-[15px] font-semibold tracking-tight text-sidebar-foreground">
-                Nexus
-              </span>
-              <span className="mt-0.5 text-[11px] text-sidebar-foreground/55">
-                Análise de requisitos
-              </span>
-            </div>
-          )}
-        </Link>
-      </SidebarHeader>
+      {/* Marca só em texto (03/12/2026, decisão do Nickolas: o "N" saiu do menu, como saiu do
+          login). Com o menu recolhido não há marca, só os ícones das páginas. */}
+      {!collapsed && (
+        <SidebarHeader className="px-3 py-4">
+          <Link to="/" className="flex min-w-0 flex-col px-1.5 leading-tight">
+            <span className="text-[15px] font-semibold uppercase tracking-[0.28em] text-sidebar-foreground">
+              Nexus
+            </span>
+            <span className="mt-1 text-[11px] text-sidebar-foreground/55">
+              Análise de requisitos
+            </span>
+          </Link>
+        </SidebarHeader>
+      )}
 
       <SidebarContent className="px-1.5 py-2">
         {groups.map((group) => {

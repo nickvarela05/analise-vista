@@ -3,24 +3,34 @@ import { cn } from "@/lib/utils";
 
 /**
  * Formas em "tubo" do fundo do login (03/12/2026), inspiradas no modelo "Glass Effect Login
- * Page" que o Nickolas escolheu no Figma Community, nas cores do NEXUS (menta e petróleo).
+ * Page" que o Nickolas escolheu no Figma Community, na paleta areia do tema Vidro (pedido dele,
+ * no mesmo dia: "igual ao NEXUS, um bege"), com alguns tubos em sálvia, como a mancha verde
+ * do fundo.
  * Cada tubo é o mesmo traço três vezes: sombra, corpo em degradê e um brilho fino deslocado,
  * o que dá o volume sem precisar de imagem.
  */
+const TONS = {
+  areia: ["#f6ead9", "#c4ab8f", "#8a6b4e"],
+  salvia: ["#e3eee7", "#9dbcab", "#4f7d6c"],
+} as const;
+
 function Tubo({
   d,
   viewBox,
   largura,
   className,
   espessura = 26,
+  tom = "areia",
 }: {
   d: string;
   viewBox: string;
   largura: number;
   className?: string;
   espessura?: number;
+  tom?: keyof typeof TONS;
 }) {
   const id = React.useId();
+  const [claro, meio, escuro] = TONS[tom];
   return (
     <svg
       viewBox={viewBox}
@@ -30,16 +40,16 @@ function Tubo({
     >
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#b8f3e2" />
-          <stop offset="0.45" stopColor="#4fc2b0" />
-          <stop offset="1" stopColor="#0b5d5a" />
+          <stop offset="0" stopColor={claro} />
+          <stop offset="0.45" stopColor={meio} />
+          <stop offset="1" stopColor={escuro} />
         </linearGradient>
       </defs>
       <g fill="none" strokeLinecap="round" strokeLinejoin="round">
         <path
           d={d}
-          stroke="#032b2c"
-          strokeOpacity={0.35}
+          stroke="rgb(70 45 20)"
+          strokeOpacity={0.28}
           strokeWidth={espessura}
           transform="translate(6 10)"
           style={{ filter: "blur(8px)" }}
@@ -80,6 +90,7 @@ export function FormasAtras() {
         largura={260}
         className="left-[54%] top-[22%] hidden lg:block"
         espessura={28}
+        tom="salvia"
         d="M40 30 C 140 10, 170 60, 120 100 S 60 170, 150 200"
       />
     </>
@@ -102,6 +113,7 @@ export function FormasFrente() {
         largura={150}
         className="left-[calc(50%-330px)] top-[36%] hidden md:block"
         espessura={24}
+        tom="salvia"
         d="M15 70 L50 30 L85 65 L130 22"
       />
       <Tubo
@@ -123,6 +135,7 @@ export function FormasFrente() {
         largura={110}
         className="left-[calc(50%+200px)] bottom-[30%] hidden md:block"
         espessura={14}
+        tom="salvia"
         d="M10 30 C 30 10, 50 10, 70 28 S 110 45, 130 22"
       />
     </>

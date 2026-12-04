@@ -1,0 +1,82 @@
+# Alerta de banco fora do ar (03/12/2026). Nesse dia o banco de produção travou das 11h às
+# 17h03 (Brasília) e ninguém soube por 6 horas: o painel do Supabase seguia "saudável" e os
+# agendamentos do pg_cron, que poderiam avisar, não conseguem rodar com o banco travado.
+# Por isso a checagem roda fora do Supabase, aqui no GitHub.
+#
+# A cada 30 min, em dias úteis, das 8h às 20h de Brasília (para poupar os minutos do Actions),
+# faz uma consulta simples à API do banco. Duas falhas seguidas (timeout ou erro 5xx) abrem
+# uma issue atribuída ao Nickolas (o GitHub avisa por e-mail); quando o banco volta, a issue
+# recebe um comentário e é fechada.
+name: Saúde do banco
+
+on:
+  schedule:
+    - cron: "*/30 11-23 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: saude-banco
+  cancel-in-progress: false
+
+jobs:
+  checar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checar o banco e abrir ou fechar o alerta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # URL e chave publicável (pública, a mesma do app) vêm do .env do repositório.
+          URL=$(grep '^VITE_SUPABASE_URL=' .env | cut -d= -f2- | tr -d '"')
+          CHAVE=$(grep '^VITE_SUPABASE_PUBLISHABLE_KEY=' .env | cut -d= -f2- | tr -d '"')
+
+          # A consulta passa pelo Postgres: com o banco travado, volta 5xx ou não volta (000).
+          checar() {
+            curl -s -o /dev/null -m 20 -w '%{http_code}' \
+              -H "apikey: $CHAVE" -H "Authorization: Bearer $CHAVE" \
+              "$URL/rest/v1/colaborador?select=id&limit=1" || true
+          }
+          no_ar() { [ "$1" != "000" ] && [ "$1" -lt 500 ]; }
+
+          STATUS=$(checar)
+          if ! no_ar "$STATUS"; then
+            echo "Primeira checagem falhou (HTTP $STATUS); nova tentativa em 60 s."
+            sleep 60
+            STATUS=$(checar)
+          fi
+          AGORA=$(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M')
+          ABERTA=$(gh issue list --label alerta-banco --state open --json number --jq '.[0].number // empty')
+
+          if no_ar "$STATUS"; then
+            echo "Banco no ar (HTTP $STATUS)."
+            if [ -n "$ABERTA" ]; then
+              gh issue close "$ABERTA" --comment "✅ O banco voltou a responder em $AGORA (HTTP $STATUS)."
+            fi
+            exit 0
+          fi
+
+          echo "::warning::Banco de produção não respondeu (HTTP $STATUS) em duas tentativas."
+          if [ -n "$ABERTA" ]; then
+            echo "Alerta já aberto (#$ABERTA); nada a fazer."
+            exit 0
+          fi
+          gh label create alerta-banco --color B60205 --description "Banco de produção fora do ar" --force
+          {
+            echo "O banco de produção do NEXUS não respondeu em duas tentativas, com 1 minuto de intervalo ($AGORA, HTTP $STATUS)."
+            echo
+            echo "**O que fazer:**"
+            echo "1. Abrir https://supabase.com/dashboard/project/toatihyfgqnrxwgotwrn/settings/general"
+            echo "2. Clicar em **Restart project** e confirmar (o NEXUS fica 1 a 2 minutos fora)."
+            echo "3. Quando o banco voltar, esta issue é fechada sozinha na próxima checagem."
+            echo
+            echo "Antes de reiniciar, vale olhar https://status.supabase.com (região sa-east-1). Histórico do incidente de 03/12/2026 no vault, em \"Melhorias e Correções\"."
+          } > /tmp/corpo.md
+          gh issue create --title "🔴 NEXUS: banco de produção não responde" \
+            --label alerta-banco --assignee nickvarela05 --body-file /tmp/corpo.md

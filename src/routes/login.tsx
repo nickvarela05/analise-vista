@@ -16,21 +16,26 @@ import { ehErroDeRede, MENSAGEM_SEM_CONEXAO, traduzirErro } from "@/lib/mensagem
 
 // Login no estilo "vidro" (03/12/2026, pedido do Nickolas com o modelo "Glass Effect Login Page"
 // do Figma Community): o "N" e o texto de marketing do painel lateral saíram por parecerem feitos
-// por IA. A marca no login virou só o nome, em texto.
+// por IA. A marca no login virou só o nome, em texto. No mesmo dia, a paleta passou do petróleo
+// para a areia do tema Vidro, pedido dele: "igual ao NEXUS, um bege".
 function Logotipo() {
   return (
-    <p className="text-center text-xl font-semibold uppercase tracking-[0.32em] text-white">
+    <p className="text-center text-xl font-semibold uppercase tracking-[0.32em] text-[oklch(0.22_0.012_60)]">
       Nexus
     </p>
   );
 }
 
-// Campos brancos sobre o vidro, como no modelo; o texto continua escuro para ter contraste.
+// Cores fixas do tema Vidro: o login fica areia qualquer que seja o tema salvo da pessoa.
+const TEXTO = "text-[oklch(0.22_0.012_60)]";
+const TEXTO_SUAVE = "text-[oklch(0.44_0.015_60)]";
 const CAMPO =
-  "h-9 rounded-md border-0 bg-white text-sm text-slate-900 shadow-none placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-white/70";
-const ROTULO = "text-xs font-medium text-white/90";
+  "h-9 rounded-md border border-[oklch(0.25_0.015_60/0.14)] bg-white text-sm text-[oklch(0.22_0.012_60)] shadow-none placeholder:text-[oklch(0.6_0.015_60)] focus-visible:ring-2 focus-visible:ring-[oklch(0.56_0.11_168/0.45)]";
+const ROTULO = `text-xs font-medium ${TEXTO}`;
+// Mesma cor principal dos botões do app (Nova tarefa).
 const BOTAO =
-  "h-10 w-full rounded-md bg-[#063c3d] text-sm font-semibold text-white hover:bg-[#04302f] focus-visible:ring-2 focus-visible:ring-white/70";
+  "h-10 w-full rounded-md bg-[oklch(0.56_0.11_168)] text-sm font-semibold text-white hover:bg-[oklch(0.5_0.11_168)] focus-visible:ring-2 focus-visible:ring-[oklch(0.56_0.11_168/0.45)]";
+const LINK = `font-semibold ${TEXTO} underline-offset-4 hover:underline`;
 
 export const Route = createFileRoute("/login")({
   component: LoginPage,
@@ -177,16 +182,16 @@ function LoginPage() {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[radial-gradient(ellipse_at_center,#1f8a84_0%,#0c5e5d_45%,#053536_100%)]">
+    <div className="fundo-areia relative min-h-screen w-full overflow-hidden">
       <FormasAtras />
 
       {/* Placa de vidro grande atrás do card, como no modelo. */}
-      <div className="pointer-events-none absolute inset-x-[4%] inset-y-[12%] hidden rounded-[28px] border border-white/10 bg-white/[0.06] backdrop-blur-md md:block lg:inset-x-[14%]" />
+      <div className="pointer-events-none absolute inset-x-[4%] inset-y-[12%] hidden rounded-[28px] border border-white/60 bg-white/25 backdrop-blur-md md:block lg:inset-x-[14%]" />
 
       <FormasFrente />
 
       <main className="relative z-10 flex min-h-screen items-center justify-center p-4">
-        <div className="animate-page-in w-full max-w-[340px] rounded-[22px] border border-white/25 bg-white/[0.12] px-7 py-8 shadow-[0_20px_60px_-20px_rgba(0,0,0,0.45)] backdrop-blur-xl">
+        <div className="animate-page-in w-full max-w-[340px] rounded-[22px] border border-white/70 bg-white/55 px-7 py-8 shadow-[0_24px_60px_-24px_rgb(70_45_20/0.45)] backdrop-blur-xl">
           <Logotipo />
 
           {modo === "entrar" ? (
@@ -197,7 +202,7 @@ function LoginPage() {
               }}
               className="mt-7 space-y-4"
             >
-              <h1 className="text-xl font-semibold text-white">Entrar</h1>
+              <h1 className={`text-xl font-semibold ${TEXTO}`}>Entrar</h1>
               <div className="space-y-1.5">
                 <Label htmlFor="login-email" className={ROTULO}>
                   E-mail
@@ -227,7 +232,7 @@ function LoginPage() {
                   type="button"
                   onClick={onEsqueciSenha}
                   disabled={loading}
-                  className="text-xs text-white/85 underline-offset-4 hover:text-white hover:underline disabled:opacity-50"
+                  className={`text-xs ${TEXTO_SUAVE} underline-offset-4 hover:underline disabled:opacity-50`}
                 >
                   Esqueci minha senha
                 </button>
@@ -235,13 +240,9 @@ function LoginPage() {
               <Button type="submit" className={BOTAO} disabled={loading}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Entrar
               </Button>
-              <p className="pt-1 text-center text-xs text-white/80">
+              <p className={`pt-1 text-center text-xs ${TEXTO_SUAVE}`}>
                 Recebeu um convite?{" "}
-                <button
-                  type="button"
-                  onClick={() => setModo("cadastrar")}
-                  className="font-semibold text-white underline-offset-4 hover:underline"
-                >
+                <button type="button" onClick={() => setModo("cadastrar")} className={LINK}>
                   Criar conta
                 </button>
               </p>
@@ -249,8 +250,8 @@ function LoginPage() {
           ) : (
             <form onSubmit={signupForm.handleSubmit(onSignup)} className="mt-7 space-y-3.5">
               <div>
-                <h1 className="text-xl font-semibold text-white">Criar conta</h1>
-                <p className="mt-1 text-xs text-white/80">
+                <h1 className={`text-xl font-semibold ${TEXTO}`}>Criar conta</h1>
+                <p className={`mt-1 text-xs ${TEXTO_SUAVE}`}>
                   O cadastro precisa do código de convite enviado pelo gestor.
                 </p>
               </div>
@@ -260,7 +261,7 @@ function LoginPage() {
                 </Label>
                 <Input id="su-nome" className={CAMPO} {...signupForm.register("nome")} />
                 {signupForm.formState.errors.nome && (
-                  <p className="text-xs text-rose-100">
+                  <p className="text-xs text-rose-700">
                     {signupForm.formState.errors.nome.message}
                   </p>
                 )}
@@ -276,7 +277,7 @@ function LoginPage() {
                   {...signupForm.register("email")}
                 />
                 {signupForm.formState.errors.email && (
-                  <p className="text-xs text-rose-100">
+                  <p className="text-xs text-rose-700">
                     {signupForm.formState.errors.email.message}
                   </p>
                 )}
@@ -293,7 +294,7 @@ function LoginPage() {
                   {...signupForm.register("password")}
                 />
                 {signupForm.formState.errors.password && (
-                  <p className="text-xs text-rose-100">
+                  <p className="text-xs text-rose-700">
                     {signupForm.formState.errors.password.message}
                   </p>
                 )}
@@ -309,7 +310,7 @@ function LoginPage() {
                   {...signupForm.register("invite")}
                 />
                 {signupForm.formState.errors.invite && (
-                  <p className="text-xs text-rose-100">
+                  <p className="text-xs text-rose-700">
                     {signupForm.formState.errors.invite.message}
                   </p>
                 )}
@@ -317,13 +318,9 @@ function LoginPage() {
               <Button type="submit" className={BOTAO} disabled={loading}>
                 {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Criar conta
               </Button>
-              <p className="pt-1 text-center text-xs text-white/80">
+              <p className={`pt-1 text-center text-xs ${TEXTO_SUAVE}`}>
                 Já tem conta?{" "}
-                <button
-                  type="button"
-                  onClick={() => setModo("entrar")}
-                  className="font-semibold text-white underline-offset-4 hover:underline"
-                >
+                <button type="button" onClick={() => setModo("entrar")} className={LINK}>
                   Entrar
                 </button>
               </p>
