@@ -45,7 +45,7 @@ interface Props {
 }
 
 function statusLabel(s: string | null) {
-  if (!s) return "—";
+  if (!s) return "sem status";
   return STATUS_LABEL[s] ?? s;
 }
 
@@ -88,6 +88,7 @@ function TarefaCardImpl({
     !hojeFlag
   );
 
+  const ultimaMudanca = statusLog[0];
   const prio = (tarefa.prioridade ?? "baixa") as "alta" | "media" | "baixa";
   const checklistPct =
     counts.checklistTotal > 0
@@ -140,7 +141,7 @@ function TarefaCardImpl({
       </div>
 
       {tarefa.descricao && (
-        <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground/85">{tarefa.descricao}</p>
+        <p className="mt-1.5 line-clamp-1 text-xs text-muted-foreground/85">{tarefa.descricao}</p>
       )}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -301,30 +302,27 @@ function TarefaCardImpl({
         </div>
       </div>
 
-      {statusLog.length > 0 && (
-        <div className="mt-2.5 border-t border-dashed pt-2">
-          <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground/70">
-            <History className="h-3 w-3" /> Log de status
-          </div>
-          <ul className="space-y-0.5">
-            {statusLog.slice(0, 3).map((l, i) => (
-              <li
-                key={`${l.quando}-${i}`}
-                className="flex items-start gap-1 text-[10.5px] leading-tight text-muted-foreground"
-              >
-                <span className="tabular-nums text-muted-foreground/70">
-                  {format(new Date(l.quando), "dd/MM HH:mm", { locale: ptBR })}
-                </span>
-                <span className="truncate">
-                  <span className="text-muted-foreground/60">{statusLabel(l.de)}</span>
-                  {" → "}
-                  <span className="font-medium text-foreground/80">{statusLabel(l.para)}</span>
-                  {l.autor ? <span className="text-muted-foreground/60"> · {l.autor}</span> : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {/* Última mudança de status em uma linha (A-10 da bateria de IHC, 04/12/2026). Antes eram
+          as 3 últimas, e cada coluna mostrava só 1 ou 2 cards. O histórico completo fica na aba
+          Histórico do painel da tarefa. */}
+      {ultimaMudanca && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="mt-2 flex items-center gap-1 truncate text-[10.5px] text-muted-foreground/80">
+              <History className="h-3 w-3 shrink-0" />
+              <span className="truncate">
+                desde {format(new Date(ultimaMudanca.quando), "dd/MM", { locale: ptBR })}
+                {ultimaMudanca.autor ? ` · ${ultimaMudanca.autor}` : ""}
+              </span>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            {statusLabel(ultimaMudanca.de)} → {statusLabel(ultimaMudanca.para)} em{" "}
+            {format(new Date(ultimaMudanca.quando), "dd/MM 'às' HH:mm", { locale: ptBR })}
+            {ultimaMudanca.autor ? `, por ${ultimaMudanca.autor}` : ""}. Histórico completo no
+            painel da tarefa.
+          </TooltipContent>
+        </Tooltip>
       )}
     </Card>
   );
