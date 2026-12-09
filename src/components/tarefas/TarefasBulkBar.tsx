@@ -1,4 +1,4 @@
-import { Trash2, X, ChevronDown, FlaskConical } from "lucide-react";
+import { Trash2, X, ChevronDown, FlaskConical, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -12,12 +12,17 @@ import {
 import { WORKFLOW, STATUS_LABEL, PRIO } from "@/components/tarefas/lib/workflow";
 
 import { prioridadeLabel } from "@/lib/utils";
+import type { LoteMini } from "@/components/tarefas/useTarefasData";
+
 interface Props {
   count: number;
   onBulkStatus: (status: string) => void;
   onBulkPriority: (prio: string) => void;
   onBulkEmTeste: (value: boolean) => void;
   onBulkDelete: () => void;
+  /** Tirar do pacote (null) ou mover para outro (09/12/2026). */
+  onBulkPacote: (loteId: string | null) => void;
+  lotes: LoteMini[];
   onClear: () => void;
 }
 
@@ -27,6 +32,8 @@ export function TarefasBulkBar({
   onBulkPriority,
   onBulkEmTeste,
   onBulkDelete,
+  onBulkPacote,
+  lotes,
   onClear,
 }: Props) {
   return (
@@ -77,6 +84,28 @@ export function TarefasBulkBar({
             <DropdownMenuItem onClick={() => onBulkEmTeste(false)}>
               Remover Em teste
             </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="outline">
+              <Package className="mr-1 h-3.5 w-3.5" /> Pacote{" "}
+              <ChevronDown className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="max-h-80 overflow-y-auto">
+            <DropdownMenuItem onClick={() => onBulkPacote(null)}>Tirar do pacote</DropdownMenuItem>
+            {lotes.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Mover para…</DropdownMenuLabel>
+                {lotes.map((l) => (
+                  <DropdownMenuItem key={l.id} onClick={() => onBulkPacote(l.id)}>
+                    {l.nome}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
         <Button size="sm" variant="outline" onClick={onBulkDelete} className="text-destructive">
