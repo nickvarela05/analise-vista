@@ -184,7 +184,7 @@ export function GerenciarPacotesDialog() {
                     checked={marcado}
                     onChange={(e) => alternar(p.id, e.target.checked)}
                     aria-label={`Marcar ${p.nome}`}
-                    className="h-4 w-4 cursor-pointer accent-emerald-600"
+                    className="caixa-selecao"
                   />
                   <div className="min-w-0 flex-1">
                     {emEdicao ? (

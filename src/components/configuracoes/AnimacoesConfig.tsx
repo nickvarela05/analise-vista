@@ -88,7 +88,7 @@ export function AnimacoesConfig() {
                 setMedidor(e.target.checked);
                 salvarMedidorVisivel(e.target.checked);
               }}
-              className="mt-0.5 h-4 w-4 accent-emerald-600"
+              className="caixa-selecao mt-0.5"
             />
             <span>
               Mostrar o tempo de troca de tela no topo

@@ -130,7 +130,7 @@ function TarefaCardImpl({
           checked={selected}
           onChange={(e) => onSelect(e.target.checked)}
           aria-label={`Selecionar ${tarefa.titulo}`}
-          className="h-4 w-4 cursor-pointer accent-emerald-600"
+          className="caixa-selecao"
         />
       </div>
 
