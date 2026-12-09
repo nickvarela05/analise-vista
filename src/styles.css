@@ -943,3 +943,20 @@
 .movimento-nunca.vidro .kpi-tile:hover {
   transform: none;
 }
+@layer components {
+  /* Caixa de seleção nativa com o visual do Checkbox do Radix (09/12/2026): o card de Tarefas
+     usa o input nativo por desempenho, mas o Nickolas quer o visual de antes (borda verde,
+     cantos arredondados, verde cheio com ✓ branco quando marcada). */
+  .caixa-selecao {
+    @apply h-4 w-4 shrink-0 cursor-pointer appearance-none rounded-sm border border-primary bg-transparent shadow focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring;
+  }
+  .caixa-selecao:checked {
+    @apply bg-primary;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    background-size: 100% 100%;
+  }
+  /* No escuro, o ✓ do Radix era escuro sobre o verde claro (--primary-foreground). */
+  .dark .caixa-selecao:checked {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23102a2a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  }
+}

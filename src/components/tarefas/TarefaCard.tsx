@@ -14,9 +14,6 @@ import {
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn, prioridadeLabel } from "@/lib/utils";
 import { parseDateOnly } from "@/lib/date";
 import { STATUS_LABEL } from "@/components/tarefas/lib/workflow";
@@ -61,6 +58,11 @@ const PRIO_BADGE: Record<string, string> = {
   baixa: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
 };
 
+/**
+ * Card mais leve (09/12/2026, medição de lentidão): as dicas viraram `title` nativo e os
+ * avatares e a seleção deixaram de usar componentes do Radix. Cada card montava até 8 Tooltips,
+ * um Checkbox e 3 Avatars, e Tarefas era a tela mais lenta na máquina do trabalho.
+ */
 function TarefaCardImpl({
   tarefa,
   colabs,
@@ -115,7 +117,7 @@ function TarefaCardImpl({
         />
       )}
 
-      {/* checkbox */}
+      {/* Seleção: caixa nativa (09/12/2026). Antes era o Checkbox do Radix, um por card. */}
       <div
         className={cn(
           "absolute right-2 top-2 transition-opacity",
@@ -123,17 +125,20 @@ function TarefaCardImpl({
         )}
         onClick={(e) => e.stopPropagation()}
       >
-        <Checkbox checked={selected} onCheckedChange={(v) => onSelect(!!v)} />
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={(e) => onSelect(e.target.checked)}
+          aria-label={`Selecionar ${tarefa.titulo}`}
+          className="caixa-selecao"
+        />
       </div>
 
       <div className="flex items-start gap-2 pr-6">
         {atrasada && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 animate-pulse text-rose-500" />
-            </TooltipTrigger>
-            <TooltipContent>Atrasada</TooltipContent>
-          </Tooltip>
+          <span title="Atrasada" className="mt-0.5 shrink-0">
+            <AlertCircle className="h-4 w-4 animate-pulse text-rose-500" aria-label="Atrasada" />
+          </span>
         )}
         <h4 className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight">
           {tarefa.titulo}
@@ -152,17 +157,13 @@ function TarefaCardImpl({
           {prioridadeLabel(prio)}
         </Badge>
         {hasDemanda && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Badge
-                variant="outline"
-                className="h-5 gap-1 border-indigo-500/30 bg-indigo-500/10 px-1.5 text-[10px] text-indigo-700 dark:text-indigo-300"
-              >
-                <Link2 className="h-3 w-3" /> Demanda
-              </Badge>
-            </TooltipTrigger>
-            <TooltipContent>Vinculada a uma demanda</TooltipContent>
-          </Tooltip>
+          <Badge
+            variant="outline"
+            title="Vinculada a uma demanda"
+            className="h-5 gap-1 border-indigo-500/30 bg-indigo-500/10 px-1.5 text-[10px] text-indigo-700 dark:text-indigo-300"
+          >
+            <Link2 className="h-3 w-3" /> Demanda
+          </Badge>
         )}
         {tarefa.sistema && (
           <Badge variant="outline" className="h-5 px-1.5 text-[10px] text-muted-foreground">
@@ -170,55 +171,42 @@ function TarefaCardImpl({
           </Badge>
         )}
         {tarefa.link_homologacao && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <a
-                href={tarefa.link_homologacao}
-                target="_blank"
-                rel="noopener noreferrer"
-                // O card abre o painel ao clicar e pode ser arrastado; o link não deve disparar isso.
-                onClick={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-                className="inline-flex h-5 items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
-              >
-                <ExternalLink className="h-3 w-3" /> Testar
-              </a>
-            </TooltipTrigger>
-            <TooltipContent>Abrir o ambiente de homologação desta tarefa</TooltipContent>
-          </Tooltip>
+          <a
+            title="Abrir o ambiente de homologação desta tarefa"
+            href={tarefa.link_homologacao}
+            target="_blank"
+            rel="noopener noreferrer"
+            // O card abre o painel ao clicar e pode ser arrastado; o link não deve disparar isso.
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="inline-flex h-5 items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-1.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+          >
+            <ExternalLink className="h-3 w-3" /> Testar
+          </a>
         )}
         {tarefa.origem_importacao === "homologacao" && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Badge className="h-5 border-sky-500/30 bg-sky-500/15 px-1.5 text-[10px] text-sky-700 dark:text-sky-300 hover:bg-sky-500/20">
-                HML
-              </Badge>
-            </TooltipTrigger>
-            <TooltipContent>Tarefa importada via lote de homologação</TooltipContent>
-          </Tooltip>
+          <Badge
+            title="Tarefa recebida num pacote de homologação"
+            className="h-5 border-sky-500/30 bg-sky-500/15 px-1.5 text-[10px] text-sky-700 dark:text-sky-300 hover:bg-sky-500/20"
+          >
+            HML
+          </Badge>
         )}
         {tarefa.em_teste && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Badge className="h-5 gap-1 border-cyan-500/30 bg-cyan-500/15 px-1.5 text-[10px] text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20">
-                <FlaskConical className="h-3 w-3" /> Em teste
-              </Badge>
-            </TooltipTrigger>
-            <TooltipContent>Tarefa sinalizada como em teste</TooltipContent>
-          </Tooltip>
+          <Badge
+            title="Tarefa sinalizada como em teste"
+            className="h-5 gap-1 border-cyan-500/30 bg-cyan-500/15 px-1.5 text-[10px] text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20"
+          >
+            <FlaskConical className="h-3 w-3" /> Em teste
+          </Badge>
         )}
         {reprovacoes > 0 && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Badge className="h-5 border-rose-500/30 bg-rose-500/15 px-1.5 text-[10px] text-rose-700 dark:text-rose-300 hover:bg-rose-500/20">
-                reprovada {reprovacoes}×
-              </Badge>
-            </TooltipTrigger>
-            <TooltipContent>
-              Já voltou do teste {reprovacoes === 1 ? "uma vez" : `${reprovacoes} vezes`}; a
-              observação está nos comentários
-            </TooltipContent>
-          </Tooltip>
+          <Badge
+            title={`Já voltou do teste ${reprovacoes === 1 ? "uma vez" : `${reprovacoes} vezes`}; a observação está nos comentários`}
+            className="h-5 border-rose-500/30 bg-rose-500/15 px-1.5 text-[10px] text-rose-700 dark:text-rose-300 hover:bg-rose-500/20"
+          >
+            reprovada {reprovacoes}×
+          </Badge>
         )}
       </div>
 
@@ -274,30 +262,32 @@ function TarefaCardImpl({
           )}
         </div>
 
+        {/* Iniciais em span simples (09/12/2026): o Avatar do Radix só mostrava o fallback. */}
         <div className="flex -space-x-1.5">
           {responsaveis.slice(0, 3).map((r) => (
-            <Tooltip key={r.id}>
-              <TooltipTrigger asChild>
-                <Avatar className="h-5 w-5 ring-2 ring-background">
-                  <AvatarFallback className="bg-emerald-500/15 text-[9px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    {r.nome
-                      .split(" ")
-                      .map((p) => p[0])
-                      .slice(0, 2)
-                      .join("")
-                      .toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-              </TooltipTrigger>
-              <TooltipContent>{r.nome}</TooltipContent>
-            </Tooltip>
+            <span
+              key={r.id}
+              title={r.nome}
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/15 text-[9px] font-semibold text-emerald-700 ring-2 ring-background dark:text-emerald-300"
+            >
+              {r.nome
+                .split(" ")
+                .map((p) => p[0])
+                .slice(0, 2)
+                .join("")
+                .toUpperCase()}
+            </span>
           ))}
           {responsaveis.length > 3 && (
-            <Avatar className="h-5 w-5 ring-2 ring-background">
-              <AvatarFallback className="bg-muted text-[9px] font-bold">
-                +{responsaveis.length - 3}
-              </AvatarFallback>
-            </Avatar>
+            <span
+              title={responsaveis
+                .slice(3)
+                .map((r) => r.nome)
+                .join(", ")}
+              className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[9px] font-bold ring-2 ring-background"
+            >
+              +{responsaveis.length - 3}
+            </span>
           )}
         </div>
       </div>
@@ -306,23 +296,16 @@ function TarefaCardImpl({
           as 3 últimas, e cada coluna mostrava só 1 ou 2 cards. O histórico completo fica na aba
           Histórico do painel da tarefa. */}
       {ultimaMudanca && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className="mt-2 flex items-center gap-1 truncate text-[10.5px] text-muted-foreground/80">
-              <History className="h-3 w-3 shrink-0" />
-              <span className="truncate">
-                desde {format(new Date(ultimaMudanca.quando), "dd/MM", { locale: ptBR })}
-                {ultimaMudanca.autor ? ` · ${ultimaMudanca.autor}` : ""}
-              </span>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent>
-            {statusLabel(ultimaMudanca.de)} → {statusLabel(ultimaMudanca.para)} em{" "}
-            {format(new Date(ultimaMudanca.quando), "dd/MM 'às' HH:mm", { locale: ptBR })}
-            {ultimaMudanca.autor ? `, por ${ultimaMudanca.autor}` : ""}. Histórico completo no
-            painel da tarefa.
-          </TooltipContent>
-        </Tooltip>
+        <div
+          title={`${statusLabel(ultimaMudanca.de)} → ${statusLabel(ultimaMudanca.para)} em ${format(new Date(ultimaMudanca.quando), "dd/MM 'às' HH:mm", { locale: ptBR })}${ultimaMudanca.autor ? `, por ${ultimaMudanca.autor}` : ""}. Histórico completo no painel da tarefa.`}
+          className="mt-2 flex items-center gap-1 truncate text-[10.5px] text-muted-foreground/80"
+        >
+          <History className="h-3 w-3 shrink-0" />
+          <span className="truncate">
+            desde {format(new Date(ultimaMudanca.quando), "dd/MM", { locale: ptBR })}
+            {ultimaMudanca.autor ? ` · ${ultimaMudanca.autor}` : ""}
+          </span>
+        </div>
       )}
     </Card>
   );

@@ -43,6 +43,9 @@ import { TAREFA_COLUMNS, useTarefasData } from "@/components/tarefas/useTarefasD
 import { tarefaCasaBusca, termoDeBusca, textoDeBusca } from "@/components/tarefas/lib/buscaTarefas";
 import { NovaTarefaDialog } from "@/components/tarefas/NovaTarefaDialog";
 import { ReceberPacoteDialog } from "@/components/tarefas/ReceberPacoteDialog";
+import { GerenciarPacotesDialog } from "@/components/tarefas/GerenciarPacotesDialog";
+import { moverParaPacote } from "@/components/tarefas/lib/pacotesAcoes";
+import { tarefasQueMudam } from "@/components/tarefas/lib/pacotes";
 import { FecharRodadaDialog } from "@/components/tarefas/FecharRodadaDialog";
 import { ExportarTarefasDialog } from "@/components/tarefas/ExportarTarefasDialog";
 import { TarefasDuplicadasDialog } from "@/components/tarefas/TarefasDuplicadasDialog";
@@ -364,6 +367,43 @@ function Tarefas() {
     clearSelection();
   };
 
+  // Tirar do pacote ou mover para outro (09/12/2026): tarefas que entraram no pacote errado.
+  const bulkPacote = async (loteId: string | null) => {
+    if (!user) return;
+    const selecionadas = tarefas.filter((t) => selectedIds.has(t.id));
+    const mudam = tarefasQueMudam(selecionadas, loteId);
+    const nomes = new Map(lotes.map((l) => [l.id, l.nome]));
+    if (!mudam.length) {
+      toast.info(loteId ? "Já estão nesse pacote." : "Nenhuma delas está em pacote.");
+      return;
+    }
+    const pergunta = loteId
+      ? `Mover ${mudam.length} tarefa(s) para o pacote "${nomes.get(loteId)}"?`
+      : `Tirar ${mudam.length} tarefa(s) do pacote? Elas continuam no quadro, só sem pacote.`;
+    if (!confirm(pergunta)) return;
+    const ids = mudam.map((t) => t.id);
+    const ok = await optimisticUpdate(ids, { lote_importacao_id: loteId }, async () => {
+      try {
+        await moverParaPacote(mudam, loteId, nomes, {
+          id: user.id,
+          nome: perfil?.nome ?? user.email ?? null,
+        });
+        return { error: null };
+      } catch (e) {
+        return { error: { message: e instanceof Error ? e.message : String(e) } };
+      }
+    });
+    if (ok) {
+      toast.success(
+        loteId
+          ? `${ids.length} tarefa(s) movida(s) para "${nomes.get(loteId)}"`
+          : `${ids.length} tarefa(s) sem pacote agora`,
+      );
+      clearSelection();
+      qc.invalidateQueries({ queryKey: ["tarefas", "lotes"] });
+    }
+  };
+
   const selectAll = () => setSelectedIds(new Set(filtered.map((t) => t.id)));
   const selectByStatus = (status: string) => {
     setSelectedIds((prev) => {
@@ -388,6 +428,7 @@ function Tarefas() {
           <div className="flex flex-wrap items-center gap-2">
             <TarefasDuplicadasDialog tarefas={tarefas} />
             <ReceberPacoteDialog />
+            <GerenciarPacotesDialog />
             <FecharRodadaDialog tarefas={tarefas} colabs={colabs} lotes={lotes} />
             <ExportarTarefasDialog
               todasTarefas={tarefas}
@@ -509,6 +550,8 @@ function Tarefas() {
           onBulkPriority={bulkUpdatePriority}
           onBulkEmTeste={bulkUpdateEmTeste}
           onBulkDelete={bulkDelete}
+          onBulkPacote={bulkPacote}
+          lotes={lotes}
           onClear={clearSelection}
         />
       )}
