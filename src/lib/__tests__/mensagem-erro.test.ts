@@ -8,6 +8,9 @@ describe("traduzirErro", () => {
     );
     expect(traduzirErro(new Error("Database error saving new user"))).toMatch(/código de convite/);
     expect(traduzirErro("User already registered")).toMatch(/Já existe uma conta/);
+    expect(traduzirErro({ message: "User is banned" })).toBe(
+      "Este usuário está inativo. Fale com o gestor.",
+    );
   });
 
   it("traduz a troca de senha", () => {

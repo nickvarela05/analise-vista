@@ -1,8 +1,9 @@
 import { format } from "date-fns";
-import { AlertTriangle, KeyRound, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, KeyRound, Loader2, Trash2, UserCheck, UserX } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -31,6 +32,7 @@ interface Props {
   onVincular: (u: UsuarioRow, colaboradorId: string | null) => void;
   onResetarSenha: (u: UsuarioRow) => void;
   onRemover: (u: UsuarioRow) => void;
+  onAlterarAtivo: (u: UsuarioRow, ativo: boolean) => void;
 }
 
 export function UsuariosTable({
@@ -43,6 +45,7 @@ export function UsuariosTable({
   onVincular,
   onResetarSenha,
   onRemover,
+  onAlterarAtivo,
 }: Props) {
   return (
     <div className="rounded-md border">
@@ -61,7 +64,7 @@ export function UsuariosTable({
             const isMe = u.user_id === meId;
             const busy = busyId === u.user_id;
             return (
-              <TableRow key={u.user_id}>
+              <TableRow key={u.user_id} className={cn(u.inativo && "opacity-60")}>
                 <TableCell>
                   <div className="flex items-center gap-3">
                     <Avatar className="h-8 w-8">
@@ -124,7 +127,14 @@ export function UsuariosTable({
                 </TableCell>
                 <TableCell>
                   <div className="space-y-0.5 text-xs">
-                    {u.must_change_password ? (
+                    {u.inativo ? (
+                      <Badge
+                        variant="outline"
+                        className="border-rose-500/40 bg-rose-500/10 text-[10px] text-rose-700 dark:text-rose-400"
+                      >
+                        Inativo (login bloqueado)
+                      </Badge>
+                    ) : u.must_change_password ? (
                       <Badge
                         variant="outline"
                         className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-400"
@@ -159,13 +169,46 @@ export function UsuariosTable({
                     >
                       <KeyRound className="h-3.5 w-3.5" />
                     </Button>
+                    {u.inativo ? (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => onAlterarAtivo(u, true)}
+                        disabled={busy}
+                        title="Reativar: libera o login e reativa o colaborador"
+                        aria-label={`Reativar ${u.nome ?? u.email}`}
+                      >
+                        <UserCheck className="h-3.5 w-3.5" />
+                      </Button>
+                    ) : (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => onAlterarAtivo(u, false)}
+                        disabled={busy || isMe}
+                        title={
+                          isMe
+                            ? "Você não pode inativar seu próprio usuário"
+                            : "Inativar: bloqueia o login sem apagar nada"
+                        }
+                        aria-label={`Inativar ${u.nome ?? u.email}`}
+                      >
+                        <UserX className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                     <Button
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8"
                       onClick={() => onRemover(u)}
                       disabled={busy || isMe}
-                      title={isMe ? "Você não pode remover seu próprio usuário" : "Remover usuário"}
+                      title={
+                        isMe
+                          ? "Você não pode excluir seu próprio usuário"
+                          : "Excluir usuário (apaga o perfil; para desligamento, use Inativar)"
+                      }
                     >
                       {busy ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />

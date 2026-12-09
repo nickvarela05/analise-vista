@@ -14,7 +14,17 @@ export type UsuarioRow = {
   created_at: string | null;
   last_sign_in_at: string | null;
   email_confirmed_at: string | null;
+  /** Login bloqueado (usuário inativado), 09/12/2026. */
+  inativo: boolean;
 };
+
+/**
+ * Inativar = bloquear o login no Supabase Auth, sem apagar nada (09/12/2026, desligamento do
+ * Matheus). A exclusão (`deleteUser`) apaga em cascata o perfil e o papel e zera a autoria
+ * (`criado_por`, `responsavel_id`) de tarefas, demandas, reuniões, processos e avisos.
+ * "876000h" são 100 anos, o valor da documentação do Supabase para bloqueio sem prazo.
+ */
+const BLOQUEIO_SEM_PRAZO = "876000h";
 
 /** Gera senha temporária de 12 chars usando RNG criptograficamente seguro. */
 function gerarSenhaTemporaria(): string {
@@ -57,6 +67,14 @@ const linkSchema = z.object({
 });
 
 const deleteSchema = z.object({ user_id: z.string().uuid() });
+const ativoSchema = z
+  .object({
+    // z.guid: aceita qualquer id no formato do Postgres, sem exigir a versão do UUID.
+    user_id: z.guid().optional(),
+    colaborador_id: z.guid().optional(),
+    ativo: z.boolean(),
+  })
+  .refine((d) => d.user_id || d.colaborador_id, "Informe o usuário ou o colaborador");
 const resetSchema = z.object({ user_id: z.string().uuid() });
 const inviteSchema = z.object({
   email: z.string().email().max(255),
@@ -105,6 +123,7 @@ export const Route = createFileRoute("/api/admin/usuarios")({
               created_at: u.created_at ?? null,
               last_sign_in_at: u.last_sign_in_at ?? null,
               email_confirmed_at: u.email_confirmed_at ?? null,
+              inativo: !!u.banned_until && new Date(u.banned_until).getTime() > Date.now(),
             };
           });
 
@@ -231,6 +250,65 @@ export const Route = createFileRoute("/api/admin/usuarios")({
             const { error } = await admin.auth.admin.deleteUser(data.user_id);
             if (error) return jsonError(error.message, 400);
             return Response.json({ ok: true });
+          }
+
+          // Inativar ou reativar (09/12/2026, decisão do Nickolas): o usuário e o colaborador
+          // vinculado andam juntos. Aceita qualquer um dos dois e acha o outro pelo perfil.
+          if (action === "ativo") {
+            const data = ativoSchema.parse(body);
+            let alvoUser = data.user_id ?? null;
+            let alvoColab = data.colaborador_id ?? null;
+            if (alvoUser && !alvoColab) {
+              const { data: p } = await admin
+                .from("profiles")
+                .select("colaborador_id")
+                .eq("user_id", alvoUser)
+                .maybeSingle();
+              alvoColab = p?.colaborador_id ?? null;
+            } else if (alvoColab && !alvoUser) {
+              const { data: p } = await admin
+                .from("profiles")
+                .select("user_id")
+                .eq("colaborador_id", alvoColab)
+                .maybeSingle();
+              alvoUser = p?.user_id ?? null;
+            }
+
+            if (alvoUser && !data.ativo) {
+              if (alvoUser === userId) {
+                return jsonError("Você não pode inativar o seu próprio usuário.", 400);
+              }
+              const { data: papel } = await admin
+                .from("user_roles")
+                .select("role")
+                .eq("user_id", alvoUser)
+                .eq("role", "gestor")
+                .maybeSingle();
+              if (papel) {
+                const { count } = await admin
+                  .from("user_roles")
+                  .select("*", { count: "exact", head: true })
+                  .eq("role", "gestor");
+                if ((count ?? 0) <= 1) {
+                  return jsonError("Este é o único gestor; não é possível inativá-lo.", 400);
+                }
+              }
+            }
+
+            if (alvoUser) {
+              const { error } = await admin.auth.admin.updateUserById(alvoUser, {
+                ban_duration: data.ativo ? "none" : BLOQUEIO_SEM_PRAZO,
+              });
+              if (error) return jsonError(error.message, 400);
+            }
+            if (alvoColab) {
+              const { error } = await admin
+                .from("colaborador")
+                .update({ ativo: data.ativo })
+                .eq("id", alvoColab);
+              if (error) return jsonError(error.message, 400);
+            }
+            return Response.json({ ok: true, usuario: !!alvoUser, colaborador: !!alvoColab });
           }
 
           if (action === "invite") {

@@ -98,7 +98,13 @@ export function useUsuariosAdmin() {
 
   const remover = React.useCallback(
     async (u: UsuarioRow) => {
-      if (!confirm(`Remover usuário ${u.email}? Esta ação não pode ser desfeita.`)) return;
+      // Desde 09/12/2026 o aviso diz o que a exclusão apaga e sugere "Inativar".
+      if (
+        !confirm(
+          `Excluir o usuário ${u.email}?\n\nIsso apaga o perfil e o papel e tira o nome dele de tudo o que criou ou assumiu (tarefas, demandas, reuniões). Não pode ser desfeito.\n\nPara um desligamento, use "Inativar": bloqueia o login e não apaga nada.`,
+        )
+      )
+        return;
       const ok = await withBusy(u.user_id, "Erro", () =>
         adminFetch("/api/admin/usuarios?action=delete", {
           method: "POST",
@@ -113,6 +119,29 @@ export function useUsuariosAdmin() {
     [reload, withBusy],
   );
 
+  const alterarAtivo = React.useCallback(
+    async (u: UsuarioRow, ativo: boolean) => {
+      const quem = u.nome ?? u.email ?? "este usuário";
+      const texto = ativo
+        ? `Reativar ${quem}? O login volta a funcionar e o colaborador vinculado volta a ficar ativo.`
+        : `Inativar ${quem}?\n\nO login fica bloqueado e o colaborador vinculado é desativado. Nada é apagado: tarefas, demandas e o histórico continuam com o nome dele. Dá para reativar depois.`;
+      if (!confirm(texto)) return;
+      const ok = await withBusy(u.user_id, "Erro", () =>
+        adminFetch("/api/admin/usuarios?action=ativo", {
+          method: "POST",
+          body: JSON.stringify({ user_id: u.user_id, ativo }),
+        }),
+      );
+      if (ok) {
+        toast.success(ativo ? "Usuário reativado" : "Usuário inativado");
+        reload();
+        // A lista de colaboradores (Equipe) também muda.
+        qc.invalidateQueries({ queryKey: qk.equipe() });
+      }
+    },
+    [qc, reload, withBusy],
+  );
+
   return {
     usuarios: data ?? [],
     isLoading,
@@ -125,5 +154,6 @@ export function useUsuariosAdmin() {
     alterarRole,
     vincular,
     remover,
+    alterarAtivo,
   };
 }
