@@ -381,7 +381,7 @@ function Tarefas() {
         loading={isLoading}
         eyebrow="Fluxo de trabalho"
         title="Tarefas"
-        description="Acompanhe o andamento da equipe — da abertura à produção, com visão por status e prioridade."
+        description="Acompanhe o andamento da equipe, da abertura à produção, com visão por status e prioridade."
         icon={CheckSquare}
         tone="emerald"
         actions={
