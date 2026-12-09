@@ -2,6 +2,8 @@ import * as React from "react";
 import { Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth-context";
+import { medidorVisivel, salvarMedidorVisivel } from "@/lib/medidor-navegacao";
 import {
   lerPreferenciaMovimento,
   salvarPreferenciaMovimento,
@@ -19,10 +21,13 @@ const OPCOES: { id: PreferenciaMovimento; rotulo: string }[] = [
 export function AnimacoesConfig() {
   const [escolha, setEscolha] = React.useState<PreferenciaMovimento>("sempre");
   const [sistemaPede, setSistemaPede] = React.useState(false);
+  const { role } = useAuth();
+  const [medidor, setMedidor] = React.useState(true);
 
   React.useEffect(() => {
     setEscolha(lerPreferenciaMovimento());
     setSistemaPede(sistemaPedeMenosMovimento());
+    setMedidor(medidorVisivel());
   }, []);
 
   const escolher = (p: PreferenciaMovimento) => {
@@ -72,6 +77,27 @@ export function AnimacoesConfig() {
             O seu computador está pedindo menos movimento (efeitos de animação do Windows
             desligados), então, com "Seguir o sistema", as animações ficam desligadas.
           </p>
+        )}
+        {/* Medidor de troca de tela (09/12/2026): só gestor vê o chip no topo. */}
+        {role === "gestor" && (
+          <label className="mt-4 flex cursor-pointer items-start gap-2 border-t pt-4 text-sm">
+            <input
+              type="checkbox"
+              checked={medidor}
+              onChange={(e) => {
+                setMedidor(e.target.checked);
+                salvarMedidorVisivel(e.target.checked);
+              }}
+              className="mt-0.5 h-4 w-4 accent-emerald-600"
+            />
+            <span>
+              Mostrar o tempo de troca de tela no topo
+              <span className="block text-xs text-muted-foreground">
+                Medida aproximada, só neste navegador: inclui carregar e montar a página, não as
+                consultas que chegam depois. Verde até 1 s, âmbar até 2,5 s, vermelho acima.
+              </span>
+            </span>
+          </label>
         )}
       </CardContent>
     </Card>

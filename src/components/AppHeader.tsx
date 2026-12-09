@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/badge";
 import { useTheme } from "@/lib/theme-provider";
 import { useAuth } from "@/lib/auth-context";
 import { GlobalSearch } from "@/components/GlobalSearch";
+import { MedidorNavegacao } from "@/components/MedidorNavegacao";
 import { useGlobalSearchHotkey } from "@/hooks/use-global-search-hotkey";
 import { cn, iniciais } from "@/lib/utils";
 
@@ -120,6 +121,7 @@ export function AppHeader() {
       </Button>
 
       <div className="flex items-center gap-1">
+        <MedidorNavegacao />
         <NotificationBell />
 
         {/* Tema em um clique (26/10/2026): escuro, vidro e claro lado a lado. */}
