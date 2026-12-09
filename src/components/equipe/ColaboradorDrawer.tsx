@@ -25,6 +25,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/lib/auth-context";
+import { adminFetch } from "@/lib/admin-fetch";
 import type { Colaborador } from "./lib/types";
 import { DIAS, EVENTO_LABEL } from "./lib/types";
 import { HorarioDialog } from "./HorarioDialog";
@@ -50,6 +52,7 @@ interface Props {
 
 export function ColaboradorDrawer({ colab, open, onOpenChange }: Props) {
   const qc = useQueryClient();
+  const { role } = useAuth();
   const [openH, setOpenH] = React.useState(false);
   const [openF, setOpenF] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
@@ -124,7 +127,33 @@ export function ColaboradorDrawer({ colab, open, onOpenChange }: Props) {
     qc.invalidateQueries({ queryKey: qk.equipe() });
   };
 
+  // Desativar (09/12/2026, decisão do Nickolas): para o gestor, desativar o colaborador também
+  // bloqueia o login vinculado, sem apagar nada (ação "ativo" de /api/admin/usuarios). Para os
+  // demais, continua desativando só o colaborador.
   const desativar = async () => {
+    if (role === "gestor") {
+      if (
+        !confirm(
+          `Desativar ${colab.nome}?\n\nSe ele tiver usuário no NEXUS, o login também fica bloqueado. Nada é apagado, e dá para reativar em Equipe > Usuários.`,
+        )
+      )
+        return;
+      try {
+        const r = await adminFetch<{ usuario: boolean }>("/api/admin/usuarios?action=ativo", {
+          method: "POST",
+          body: JSON.stringify({ colaborador_id: colab.id, ativo: false }),
+        });
+        toast.success(
+          r.usuario ? "Colaborador desativado e login bloqueado" : "Colaborador desativado",
+        );
+        onOpenChange(false);
+        qc.invalidateQueries({ queryKey: qk.equipe() });
+        qc.invalidateQueries({ queryKey: qk.usuariosAdmin() });
+      } catch (e) {
+        toast.error("Erro", { description: (e as Error).message });
+      }
+      return;
+    }
     if (!confirm("Desativar este colaborador?")) return;
     const { error } = await supabase
       .from("colaborador")

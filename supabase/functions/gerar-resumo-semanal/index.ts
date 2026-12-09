@@ -2,6 +2,7 @@
 // Roda toda segunda às 7h. Salva em resumo_semanal e cria notificação in-app.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsFor } from "../_shared/cors.ts";
+import { usuariosInativos } from "../_shared/usuarios-inativos.ts";
 import { aiFetch, AI_API_KEY, resolveModel } from "../_shared/ai.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -120,10 +121,13 @@ Deno.serve(async (req) => {
   const fimISO = new Date(semanaFim.getTime() + 86400000).toISOString();
 
   const { data: users } = await admin.from("profiles").select("user_id, colaborador_id, nome");
+  // Usuários inativados (login bloqueado) não recebem o resumo nem gastam IA (09/12/2026).
+  const inativos = await usuariosInativos(admin);
 
   let gerados = 0,
     erros = 0;
   for (const u of users ?? []) {
+    if (inativos.has(u.user_id)) continue;
     try {
       const escopo = escopoAtividade(u.user_id, u.colaborador_id);
       // Métricas do usuário na semana. Contagens feitas no banco (count exact + head): trazer

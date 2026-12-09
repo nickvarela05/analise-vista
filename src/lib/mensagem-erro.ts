@@ -20,6 +20,8 @@ export function ehErroDeRede(mensagem: string): boolean {
 
 const TRADUCOES: Array<[RegExp, string]> = [
   [/invalid login credentials/i, "E-mail ou senha incorretos."],
+  // Usuário inativado pelo gestor (bloqueio no Auth, 09/12/2026).
+  [/user is banned|user_banned/i, "Este usuário está inativo. Fale com o gestor."],
   [
     /email not confirmed/i,
     "Seu e-mail ainda não foi confirmado. Abra o link que enviamos para a sua caixa de entrada.",

@@ -26,6 +26,7 @@ export function EquipeUsuariosView({ colabs }: Props) {
     alterarRole,
     vincular,
     remover,
+    alterarAtivo,
   } = useUsuariosAdmin();
 
   const colabName = React.useMemo(() => {
@@ -75,6 +76,7 @@ export function EquipeUsuariosView({ colabs }: Props) {
         onVincular={vincular}
         onResetarSenha={resetarSenha}
         onRemover={remover}
+        onAlterarAtivo={alterarAtivo}
       />
 
       <TempPasswordDialog info={tempPasswordInfo} onClose={() => setTempPasswordInfo(null)} />

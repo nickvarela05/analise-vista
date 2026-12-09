@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { usuariosInativos } from "../_shared/usuarios-inativos.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -215,6 +216,8 @@ async function runResumoDiario(
     .select("user_id, email, nome, recebe_resumo_diario, colaborador_id");
   if (teste) qUsers = qUsers.eq("user_id", opts.apenasUserId!);
   const { data: users } = await qUsers;
+  // Usuários inativados (login bloqueado) não recebem o resumo (09/12/2026).
+  const inativos = await usuariosInativos(admin);
 
   // idempotência: 1x por dia por usuário
   const { data: jaHoje } = await admin
@@ -345,6 +348,7 @@ async function runResumoDiario(
   for (const u of users ?? []) {
     try {
       if (!u.email || u.recebe_resumo_diario === false || jaSet.has(u.user_id)) continue;
+      if (inativos.has(u.user_id)) continue;
       if (prefOff.has(u.user_id)) continue;
 
       const colabId = u.colaborador_id ?? null;
