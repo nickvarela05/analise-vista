@@ -56,6 +56,27 @@ import { DialogHero } from "@/components/shared/DialogHero";
 import { prioridadeLabel } from "@/lib/utils";
 import type { TarefaRow } from "@/lib/db-types";
 import type { TablesUpdate } from "@/integrations/supabase/types";
+import { lotesQuery } from "@/components/tarefas/useTarefasData";
+import { recontarPacotes } from "@/components/tarefas/lib/pacotesAcoes";
+import { SEM_PACOTE } from "@/components/tarefas/lib/pacotes";
+import { extractTaskNumber, padronizarTitulo } from "@/components/tarefas/lib/taskNumber";
+
+/**
+ * Valores do formulário a partir da tarefa. Título e pacote entraram em 11/12/2026 (pedido do
+ * Nickolas: não havia como corrigir o título nem pôr a tarefa num pacote pelo painel).
+ */
+function draftDe(t: TarefaRow | null) {
+  return {
+    titulo: t?.titulo ?? "",
+    status: t?.status ?? "",
+    prioridade: t?.prioridade ?? "",
+    data_prevista: t?.data_prevista ?? "",
+    demanda_id: t?.demanda_id ?? null,
+    lote_importacao_id: t?.lote_importacao_id ?? null,
+    em_teste: t?.em_teste ?? false,
+    descricao: t?.descricao ?? "",
+  };
+}
 interface Props {
   tarefa: TarefaRow | null;
   open: boolean;
@@ -88,26 +109,14 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
   const id = tarefa?.id;
 
   // Estado local do formulário de edição (commit no botão Salvar)
-  const [draft, setDraft] = React.useState({
-    status: tarefa?.status ?? "",
-    prioridade: tarefa?.prioridade ?? "",
-    data_prevista: tarefa?.data_prevista ?? "",
-    demanda_id: tarefa?.demanda_id ?? null,
-    em_teste: tarefa?.em_teste ?? false,
-    descricao: tarefa?.descricao ?? "",
-  });
+  const [draft, setDraft] = React.useState(() => draftDe(tarefa));
 
   React.useEffect(() => {
-    setDraft({
-      status: tarefa?.status ?? "",
-      prioridade: tarefa?.prioridade ?? "",
-      data_prevista: tarefa?.data_prevista ?? "",
-      demanda_id: tarefa?.demanda_id ?? null,
-      em_teste: tarefa?.em_teste ?? false,
-      descricao: tarefa?.descricao ?? "",
-    });
+    setDraft(draftDe(tarefa));
   }, [
     tarefa?.id,
+    tarefa?.titulo,
+    tarefa?.lote_importacao_id,
     tarefa?.status,
     tarefa?.prioridade,
     tarefa?.data_prevista,
@@ -116,7 +125,16 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
     tarefa?.descricao,
   ]);
 
+  const { data: lotes = [] } = useQuery(lotesQuery());
+  const nomePacote = (id: string | null) =>
+    id ? (lotes.find((l) => l.id === id)?.nome ?? "pacote apagado") : SEM_PACOTE;
+  // Importadas são reconhecidas pelo número no título no próximo pacote (ReceberPacoteDialog).
+  const numeroAntigo = tarefa?.origem_importacao ? extractTaskNumber(tarefa.titulo) : null;
+  const perdeNumero = !!numeroAntigo && extractTaskNumber(draft.titulo) !== numeroAntigo;
+
   const dirty =
+    draft.titulo.trim() !== (tarefa?.titulo ?? "") ||
+    (draft.lote_importacao_id ?? null) !== (tarefa?.lote_importacao_id ?? null) ||
     draft.status !== (tarefa?.status ?? "") ||
     draft.prioridade !== (tarefa?.prioridade ?? "") ||
     (draft.data_prevista ?? "") !== (tarefa?.data_prevista ?? "") ||
@@ -198,6 +216,8 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
   // perdia a mudança (bateria de IHC, A-05, 03/12/2026). Agora pergunta antes.
   const [confirmarDescarte, setConfirmarDescarte] = React.useState(false);
   const pendencias = [
+    draft.titulo.trim() !== (tarefa?.titulo ?? "") && "título",
+    (draft.lote_importacao_id ?? null) !== (tarefa?.lote_importacao_id ?? null) && "pacote",
     draft.status !== (tarefa?.status ?? "") && "status",
     draft.prioridade !== (tarefa?.prioridade ?? "") && "prioridade",
     (draft.data_prevista ?? "") !== (tarefa?.data_prevista ?? "") && "prazo",
@@ -246,12 +266,28 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
 
   const salvarEdicao = async () => {
     if (!dirty || !idTarefa) return;
+    const titulo = padronizarTitulo(draft.titulo.trim());
+    if (!titulo) {
+      toast.error("Informe um título");
+      return;
+    }
+    if (
+      perdeNumero &&
+      !confirm(
+        `Sem o número ${numeroAntigo} no título, o próximo pacote não vai reconhecer esta tarefa e pode criar uma duplicada. Salvar mesmo assim?`,
+      )
+    )
+      return;
+    const loteAntigo = tarefa.lote_importacao_id ?? null;
+    const loteNovo = draft.lote_importacao_id ?? null;
     const mudouStatus = draft.status !== tarefa.status;
     const observacao = mudouStatus ? await obs.pedir(draft.status) : "";
     if (observacao === null) return; // cancelou: nada é salvo
     setSalvando(true);
     // O formulário guarda texto; os valores vêm dos seletores (WORKFLOW e PRIO).
     const updates: TablesUpdate<"todo"> = {
+      titulo,
+      lote_importacao_id: loteNovo,
       status: draft.status as TarefaRow["status"],
       prioridade: draft.prioridade as TarefaRow["prioridade"],
       data_prevista: draft.data_prevista || null,
@@ -271,6 +307,7 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
       return;
     }
     const campos: Array<[string, unknown, unknown]> = [
+      ["titulo", tarefa.titulo, titulo],
       ["status", tarefa.status, draft.status],
       ["prioridade", tarefa.prioridade, draft.prioridade],
       ["data_prevista", tarefa.data_prevista, draft.data_prevista || null],
@@ -280,6 +317,11 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
     ];
     for (const [campo, antigo, novo] of campos) {
       if ((antigo ?? null) !== (novo ?? null)) await logHistorico(campo, antigo, novo);
+    }
+    if (loteAntigo !== loteNovo) {
+      // Pacote: o histórico guarda os nomes, como a barra em massa (09/12/2026).
+      await logHistorico("pacote", nomePacote(loteAntigo), nomePacote(loteNovo));
+      await recontarPacotes([loteAntigo, loteNovo].filter((x): x is string => !!x));
     }
     if (mudouStatus && user) await obs.gravar(user, [idTarefa], draft.status, observacao);
     toast.success("Tarefa atualizada");
@@ -452,6 +494,24 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
 
           {/* Painel rápido de edição */}
           <div className="mt-4 grid grid-cols-1 gap-3 rounded-lg border p-3 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label className="text-xs" htmlFor="tarefa-titulo">
+                Título
+              </Label>
+              <Input
+                id="tarefa-titulo"
+                className="h-8 text-sm"
+                value={draft.titulo}
+                maxLength={200}
+                onChange={(e) => setDraft((d) => ({ ...d, titulo: e.target.value }))}
+              />
+              {perdeNumero && (
+                <p className="text-xs text-amber-700 dark:text-amber-400">
+                  Esta tarefa veio de um pacote. Sem o número {numeroAntigo} no título, o próximo
+                  pacote não vai reconhecê-la.
+                </p>
+              )}
+            </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Status</Label>
               <Select
@@ -523,6 +583,29 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
               </Select>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
+              <Label className="text-xs">Pacote</Label>
+              <Select
+                value={draft.lote_importacao_id ?? "none"}
+                onValueChange={(v) =>
+                  setDraft((d) => ({ ...d, lote_importacao_id: v === "none" ? null : v }))
+                }
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Nenhum" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none" className="text-xs">
+                    Nenhum
+                  </SelectItem>
+                  {lotes.map((l) => (
+                    <SelectItem key={l.id} value={l.id} className="text-xs">
+                      {l.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
               <Label className="text-xs">Atribuir a</Label>
               <AssigneeCombobox
                 options={opcoesResponsavel(colabs, tarefa.responsaveis_ids ?? [])}
@@ -578,16 +661,7 @@ export function TarefaDrawer({ tarefa, open, onOpenChange, colabs }: Props) {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() =>
-                  setDraft({
-                    status: tarefa.status ?? "",
-                    prioridade: tarefa.prioridade ?? "",
-                    data_prevista: tarefa.data_prevista ?? "",
-                    demanda_id: tarefa.demanda_id ?? null,
-                    em_teste: tarefa.em_teste ?? false,
-                    descricao: tarefa.descricao ?? "",
-                  })
-                }
+                onClick={() => setDraft(draftDe(tarefa))}
                 disabled={!dirty || salvando}
               >
                 Descartar

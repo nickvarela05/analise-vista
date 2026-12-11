@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Plus, ListChecks, FlaskConical, Sparkles, AlertTriangle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,7 +28,8 @@ import { useAuth } from "@/lib/auth-context";
 import { qk } from "@/lib/queries/keys";
 import { AssigneeCombobox } from "@/components/AssigneeCombobox";
 import { WORKFLOW, STATUS_LABEL, PRIO } from "@/components/tarefas/lib/workflow";
-import type { ColabMini, DemandaMini } from "@/components/tarefas/useTarefasData";
+import { lotesQuery, type ColabMini, type DemandaMini } from "@/components/tarefas/useTarefasData";
+import { recontarPacotes } from "@/components/tarefas/lib/pacotesAcoes";
 import { DialogHero } from "@/components/shared/DialogHero";
 import { DialogSection } from "@/components/shared/DialogSection";
 import { tarefaSchema } from "@/lib/schemas/tarefa";
@@ -52,6 +53,7 @@ interface FormState {
   responsaveis_ids: string[];
   equipe_toda: boolean;
   demanda_id: string | null;
+  lote_importacao_id: string | null;
   em_teste: boolean;
 }
 
@@ -64,6 +66,7 @@ const initialForm: FormState = {
   responsaveis_ids: [],
   equipe_toda: false,
   demanda_id: null,
+  lote_importacao_id: null,
   em_teste: false,
 };
 
@@ -84,6 +87,7 @@ export function NovaTarefaDialog({
 }) {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const { data: lotes = [] } = useQuery(lotesQuery());
   const [internalOpen, setInternalOpen] = React.useState(false);
   const isControlled = openProp !== undefined;
   const open = isControlled ? openProp : internalOpen;
@@ -153,6 +157,7 @@ export function NovaTarefaDialog({
       responsaveis_ids: form.responsaveis_ids,
       equipe_toda: form.equipe_toda,
       demanda_id: form.demanda_id,
+      lote_importacao_id: form.lote_importacao_id,
       em_teste: form.em_teste,
     });
     if (!parsed.success) {
@@ -173,6 +178,10 @@ export function NovaTarefaDialog({
     setOpen(false);
     setForm(initialForm);
     qc.invalidateQueries({ queryKey: qk.tarefas.all() });
+    if (parsed.data.lote_importacao_id) {
+      await recontarPacotes([parsed.data.lote_importacao_id]);
+      qc.invalidateQueries({ queryKey: ["tarefas", "lotes"] });
+    }
   };
 
   return (
@@ -315,6 +324,30 @@ export function NovaTarefaDialog({
                       {demandas.map((d) => (
                         <SelectItem key={d.id} value={d.id}>
                           {d.titulo}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                {/* Pacote ao criar (11/12/2026, pedido do Nickolas). */}
+                <div className="col-span-2 space-y-1.5">
+                  <Label className="text-xs">
+                    Pacote <span className="text-muted-foreground">(opcional)</span>
+                  </Label>
+                  <Select
+                    value={form.lote_importacao_id ?? "none"}
+                    onValueChange={(v) =>
+                      setForm({ ...form, lote_importacao_id: v === "none" ? null : v })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Nenhum" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Nenhum</SelectItem>
+                      {lotes.map((l) => (
+                        <SelectItem key={l.id} value={l.id}>
+                          {l.nome}
                         </SelectItem>
                       ))}
                     </SelectContent>
