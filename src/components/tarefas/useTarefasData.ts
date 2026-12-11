@@ -2,6 +2,7 @@ import * as React from "react";
 import {
   useQuery,
   keepPreviousData,
+  queryOptions,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
@@ -35,6 +36,23 @@ export type LoteMini = {
 // Colunas usadas pelo Kanban / Lista / filtros. Evita `select('*')` e reduz payload.
 export const TAREFA_COLUMNS =
   "id,titulo,descricao,status,prioridade,em_teste,equipe_toda,data_prevista,concluida_em,demanda_id,origem_importacao,lote_importacao_id,responsavel_id,responsaveis_ids,criado_por,created_at,updated_at,sistema,link_homologacao,observacao_homologacao,data_homologacao,numero_eproject,liberacao_versao_em,liberacao_versao_por,liberacao_acesso_em,liberacao_acesso_por,liberacao_acesso_dispensada,liberacao_objetos,liberacao_validada_em,liberacao_validada_por";
+
+/**
+ * Pacotes, mais recentes primeiro. Compartilhada pelo quadro, pelo painel da tarefa e por "Nova
+ * tarefa" (11/12/2026), que usam o mesmo cache.
+ */
+export const lotesQuery = () =>
+  queryOptions({
+    queryKey: ["tarefas", "lotes"],
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("todo_importacao_lote")
+        .select("id, nome, tipo, total_tarefas, created_at")
+        .order("created_at", { ascending: false });
+      return (data ?? []) as LoteMini[];
+    },
+  });
 
 /**
  * Recarrega só estas tarefas e troca as linhas no cache da lista (Tarefas e Central usam a mesma
@@ -113,17 +131,7 @@ export function useTarefasData() {
     },
   });
 
-  const { data: lotes = [] } = useQuery<LoteMini[]>({
-    queryKey: ["tarefas", "lotes"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("todo_importacao_lote")
-        .select("id, nome, tipo, total_tarefas, created_at")
-        .order("created_at", { ascending: false });
-      return (data ?? []) as LoteMini[];
-    },
-  });
+  const { data: lotes = [] } = useQuery(lotesQuery());
 
   const { data: tarefas = [], isLoading } = useQuery<TarefaRow[]>({
     queryKey: qk.tarefas.all(),

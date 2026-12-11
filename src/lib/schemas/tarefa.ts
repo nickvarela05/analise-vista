@@ -29,6 +29,8 @@ export const tarefaSchema = z
     equipe_toda: z.boolean(),
     demanda_id: z.string().uuid("Demanda inválida").nullable(),
     em_teste: z.boolean(),
+    // Pacote escolhido ao criar a tarefa à mão (11/12/2026). Opcional: Demandas não usa.
+    lote_importacao_id: z.guid("Pacote inválido").nullable().optional(),
   })
   .superRefine((val, ctx) => {
     if (!val.equipe_toda && val.responsaveis_ids.length === 0) {
